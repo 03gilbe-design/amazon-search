@@ -57,11 +57,81 @@ def _parse_kv_list(raw: str | None) -> list[str]:
 @click.option("--test", is_flag=True, help="Esegui test suite (3 ricerche predefinite)")
 @click.option("--log-summary", is_flag=True, help="Mostra riassunto log ed esci")
 @click.option("--clear-log", is_flag=True, help="Svuota log ed esci")
+@click.option("--discover-video", type=click.Path(exists=True, dir_okay=False, path_type=Path),
+              help="Scopri criteri da un archivio JSON di trascrizioni con timestamp")
+@click.option("--discovery-output", type=click.Path(dir_okay=False, path_type=Path))
+@click.option("--video-id", "video_ids", multiple=True, help="Limita la scoperta a questi video")
+@click.option("--from-second", type=click.FloatRange(min=0), default=0.0)
+@click.option("--discovery-windows", type=click.IntRange(min=1), default=6, show_default=True)
+@click.option("--video-research", type=click.Path(file_okay=False, path_type=Path),
+              help="Ricerca recensioni e trascrizioni nella cartella indicata")
 def main(query, max_price, budget, min_stars, results, specs, dedup, make_montage,
          criteria, junk, pull_asins, suggest_queries, category_defs, category_preset,
          deep_dedup, price_bands, no_llm, no_open, domain,
-         show_quota, show_cache, clear_cache, test, log_summary, clear_log):
+         show_quota, show_cache, clear_cache, test, log_summary, clear_log,
+         discover_video, discovery_output, video_ids, from_second, discovery_windows,
+         video_research):
     """Cerca prodotti su Amazon e apre i risultati nel browser."""
+    if video_research:
+        if not query:
+            raise click.UsageError("Specifica categoria o scenario da ricercare")
+        from amazon_search import video_review
+        queries = [query + suffix for suffix in
+                   (" review test", " comparison real test", " problems measurement")]
+        videos = video_review.search_videos(queries, str(video_research),
+                                             target=min(results, 50), per_query=min(results, 20))
+        count = video_review.fetch_transcripts(str(video_research))
+        click.echo(f"{len(videos)} video · {count} nuove trascrizioni · {video_research}")
+        archive = video_research / "trascrizioni_timestamp.json"
+        keys = video_review._all_groq_keys()
+        if archive.exists() and keys and not no_llm:
+            from itertools import cycle
+            import httpx
+            from amazon_search.video_discovery import discover
+            key_cycle = cycle(keys)
+            import hashlib
+            fingerprint = hashlib.sha256(archive.read_bytes() + query.encode("utf-8")).hexdigest()[:12]
+            output = video_research / f"criteri_video_{fingerprint}.json"
+            try:
+                with httpx.Client(timeout=12) as client:
+                    report = discover(archive, output, query, (), 0, discovery_windows,
+                                      lambda prompt: video_review._groq_json(
+                                          client, prompt, key_cycle, len(keys)))
+                pending = sum(item["status"] != "processed" for item in report["windows"].values())
+                click.echo(f"{len(report['findings'])} criteri · {pending} finestre incomplete · {output}")
+            except ValueError as exc:
+                raise click.ClickException(str(exc)) from exc
+        elif not archive.exists():
+            click.echo("Nessuna trascrizione con timestamp: criteri non estratti")
+        return
+    if discover_video:
+        from itertools import cycle
+
+        import httpx
+
+        from amazon_search.video_discovery import discover
+        from amazon_search.video_review import _all_groq_keys, _groq_json
+
+        if not query or not discovery_output or no_llm:
+            raise click.UsageError("Specifica scenario d'uso e --discovery-output; serve il modello")
+        keys = _all_groq_keys()
+        if not keys:
+            raise click.ClickException("Nessuna credenziale Groq configurata")
+        key_cycle = cycle(keys)
+        try:
+            with httpx.Client(timeout=12) as client:
+                report = discover(discover_video, discovery_output, query, video_ids,
+                                  from_second, discovery_windows,
+                                  lambda prompt: _groq_json(client, prompt, key_cycle, len(keys)))
+        except (ValueError, OSError) as exc:
+            raise click.ClickException(str(exc)) from exc
+        processed = sum(entry["status"] == "processed" for entry in report["windows"].values())
+        total = len(report["windows"])
+        click.echo(f"{len(report['findings'])} evidenze · {processed}/{total} segmenti elaborati · {discovery_output}")
+        if processed < total:
+            raise click.ClickException("Analisi parziale. Ripeti lo stesso comando per riprovare i segmenti incompleti")
+        return
+
     from amazon_search import quota as q
     from amazon_search import cache
 

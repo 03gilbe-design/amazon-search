@@ -1,6 +1,7 @@
 click
 rich
 httpx
+tzdata; platform_system == "Windows"
 Pillow
 imagehash
 

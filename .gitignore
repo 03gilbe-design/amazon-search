@@ -21,3 +21,4 @@ scratch_*.py
 
 # personal/local files — never on GitHub
 private/
+.brightdata_runtime/

@@ -62,16 +62,22 @@ def run(query: str, *,
 
     searcher = AmazonSearcher()
     if price_bands:
-        # una ricerca (1+ crediti) PER FASCIA: i primi organici Amazon sono quasi
-        # tutti cheap, così ogni fascia di prezzo porta i suoi candidati veri
+        # Ricerche in parallelo per fascia prezzo (ordine fasce preservato per determinismo)
+        from concurrent.futures import ThreadPoolExecutor
         products, seen = [], set()
-        for lo, hi in price_bands:
-            for p in searcher.search(query, max_results=n, max_price=max_price,
-                                      min_stars=min_stars, domain=domain,
-                                      price_range=(lo, hi)):
+        with ThreadPoolExecutor(max_workers=min(4, len(price_bands))) as ex:
+            band_futs = [
+                ex.submit(searcher.search, query, max_results=n, max_price=max_price,
+                          min_stars=min_stars, domain=domain, price_range=(lo, hi))
+                for lo, hi in price_bands
+            ]
+            band_lists = [f.result() for f in band_futs]
+        for band_products in band_lists:
+            for p in band_products:
                 if p.asin and p.asin in seen:
                     continue
-                seen.add(p.asin)
+                if p.asin:
+                    seen.add(p.asin)
                 products.append(p)
     else:
         products = searcher.search(query, max_results=n, max_price=max_price,
@@ -102,7 +108,7 @@ def run(query: str, *,
                 continue
             d = pulled_specs.get(asin, {})
             products.append(AmazonProduct(
-                title=d.get("title", asin), asin=asin, brand=None, price=None,
+                title=d.get("title") or asin, asin=asin, brand=d.get("brand"), price=None,
                 price_str="?", stars=None, reviews=None, thumbnail=None,
                 link=f"https://www.amazon.{domain.lower()}/dp/{asin}", prime=False,
                 in_stock=d.get("in_stock", True), source="manual",
@@ -127,16 +133,16 @@ def run(query: str, *,
 
     # 5. dedup
     families: list[dict] = []
+    cached_img_paths: dict[str, str] | None = None
     if dedup and len(products) > 1:
         from amazon_search import imagecache
         from amazon_search import dedup as dedup_mod
 
-        paths = {}
-        for p in products:
-            if p.asin:
-                fp = imagecache.local_path(p.asin, domain=domain.lower())
-                if fp:
-                    paths[p.asin] = fp
+        cached_img_paths = imagecache.local_paths_batch(
+            [(p.asin, p.thumbnail or "") for p in products if p.asin],
+            domain=domain.lower(),
+        )
+        paths = dict(cached_img_paths)
         price_by_asin = {p.asin: p.price for p in products}
         title_by_asin = {p.asin: p.title for p in products}
         thumb_by_asin = {p.asin: p.thumbnail for p in products}
@@ -227,9 +233,12 @@ def run(query: str, *,
         # them. Keyword categorize() becomes the FALLBACK label, only for items
         # visual_cluster didn't group with anyone.
         from amazon_search import imagecache
-        images = {p.asin: imagecache.local_path(p.asin, domain=domain.lower())
-                  for p in products if p.asin}
-        images = {a: fp for a, fp in images.items() if fp}
+        if cached_img_paths is None:
+            cached_img_paths = imagecache.local_paths_batch(
+                [(p.asin, p.thumbnail or "") for p in products if p.asin],
+                domain=domain.lower(),
+            )
+        images = dict(cached_img_paths)
         assignment = scoring.visual_cluster(products, images)
         # second pass: split any large cluster further if real sub-groups exist inside
         # it (verified live: correctly separates mixed-brand clusters by brand, leaves

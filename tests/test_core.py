@@ -218,5 +218,62 @@ class TestHtmlEscaping(unittest.TestCase):
         self.assertNotIn('"x"', s)
 
 
+class TestTurboCacheAndConcurrency(unittest.TestCase):
+    def test_specs_cache_backstop_and_hit(self):
+        import tempfile
+        from unittest.mock import patch
+        from amazon_search import specs
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.object(specs, "_SPECS_CACHE_DIR", Path(tmp)):
+                # Empty failure payload must NOT poison disk cache
+                specs._write_cached("B00EMPTY00", "IT", {"title": "", "bullets": [], "specs": {}})
+                self.assertIsNone(specs._read_cached("B00EMPTY00", "IT"))
+
+                # Valid payload persists and returns with zero network calls
+                valid = {"title": "Dash Cam 4K", "bullets": ["STARVIS 2"], "specs": {"Brand": "VIOFO"}, "in_stock": True}
+                specs._write_cached("B00VALID01", "IT", valid)
+                out = specs.fetch_specs(["B00VALID01"], domain="IT")
+                self.assertEqual(out["B00VALID01"]["title"], "Dash Cam 4K")
+
+    def test_quota_thread_safe_under_contention(self):
+        import tempfile
+        from concurrent.futures import ThreadPoolExecutor
+        from unittest.mock import patch
+        from amazon_search import quota
+
+        with tempfile.TemporaryDirectory() as tmp:
+            qf = Path(tmp) / "quota.json"
+            fake_limits = {"canopy": {"monthly": True, "safe": 10, "total": 15}}
+            with patch.object(quota, "QUOTA_FILE", qf), patch.dict(quota.LIMITS, fake_limits, clear=False):
+                with ThreadPoolExecutor(max_workers=12) as ex:
+                    results = list(ex.map(lambda _: quota.check_and_increment("canopy"), range(25)))
+                self.assertEqual(sum(1 for ok in results if ok), 10)
+                self.assertEqual(quota.used("canopy"), 10)
+                self.assertEqual(quota.remaining("canopy"), 0)
+
+    def test_imagecache_batch_disk_first_no_network(self):
+        import tempfile
+        from unittest.mock import patch
+        from amazon_search import imagecache
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cdir = Path(tmp)
+            jpg = cdir / "B0TESTIMG1.jpg"
+            jpg.write_bytes(b"\xff\xd8\xff" + b"x" * 300)
+            with patch.object(imagecache, "_CACHE", cdir):
+                res = imagecache.local_paths_batch([("B0TESTIMG1", "")], domain="it")
+                self.assertEqual(res.get("B0TESTIMG1"), str(jpg))
+
+    def test_compute_net_price_coupons(self):
+        from amazon_search.searcher import compute_net_price
+        self.assertAlmostEqual(compute_net_price(179.99, "Save €20.00 with coupon"), 159.99)
+        self.assertAlmostEqual(compute_net_price(100.0, "Save 15% at checkout"), 85.0)
+        self.assertAlmostEqual(compute_net_price(189.99, "You pay €170.99 with voucher"), 170.99)
+        self.assertAlmostEqual(compute_net_price(100.0, "You pay €120.00 with voucher"), 100.0)
+        # Multi-buy promos must NOT distort single-unit price
+        self.assertAlmostEqual(compute_net_price(100.0, "Save 30% on 1 when you buy 5"), 100.0)
+
+
 if __name__ == "__main__":
     unittest.main()

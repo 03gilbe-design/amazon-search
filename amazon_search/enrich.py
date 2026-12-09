@@ -10,9 +10,12 @@ Pipeline (metodo albero applicato ai nostri strumenti):
 Key in ~/.tiktok_keys (GROQ_KEY..4, TAVILY_KEY..4) e ~/.env (FIRECRAWL_*). Rotazione su 429.
 """
 from __future__ import annotations
+from concurrent.futures import ThreadPoolExecutor
+import itertools
 import json
 import os
 import re
+import threading
 import time
 from pathlib import Path
 
@@ -32,37 +35,52 @@ def _load_keys() -> dict:
     return keys
 
 _K = _load_keys()
-_GROQ = [_K[k] for k in ("GROQ_KEY", "GROQ_KEY2", "GROQ_KEY3", "GROQ_KEY4") if _K.get(k)]
+_GROQ = []
+for _gn in ("GROQ_KEY", "GROQ_KEY2", "GROQ_KEY3", "GROQ_KEY4",
+            "GROQ_API_KEY", "GROQ_API_KEY2", "GROQ_API_KEY3",
+            "GROQ_API_KEY4", "GROQ_API_KEY5", "GROQ_API_KEY6", "GROQ_API_KEY7"):
+    if _K.get(_gn) and _K[_gn] not in _GROQ:
+        _GROQ.append(_K[_gn])
 _TAVILY = [_K[k] for k in ("TAVILY_KEY", "TAVILY_KEY2", "TAVILY_KEY3", "TAVILY_KEY4") if _K.get(k)]
 _FIRECRAWL = [_K[k] for k in ("FIRECRAWL_API_KEY", "FIRECRAWL_KEY2", "FIRECRAWL_KEY3") if _K.get(k)]
 _SUPADATA = _K.get("SUPADATA_KEY", "")
 
-GROQ_MODEL = "llama-3.3-70b-versatile"
+GROQ_MODELS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b"]
+_TAV_LOCK = threading.Lock()
+_TAV_CYCLE = itertools.cycle(_TAVILY) if _TAVILY else None
 
 
-# ---------- Groq (con rotazione key su 429/errore) ----------
+# ---------- Groq (con rotazione su 10 key e modelli attivi 120B/20B) ----------
 def groq_chat(prompt: str, *, system: str = "", json_mode: bool = False,
-              temperature: float = 0.0, max_tokens: int = 1024) -> str:
+              temperature: float = 0.0, max_tokens: int = 1200) -> str:
     msgs = ([{"role": "system", "content": system}] if system else []) + \
            [{"role": "user", "content": prompt}]
-    body = {"model": GROQ_MODEL, "messages": msgs, "temperature": temperature,
-            "max_tokens": max_tokens}
-    if json_mode:
-        body["response_format"] = {"type": "json_object"}
     last = ""
     for key in _GROQ or [""]:
-        try:
-            r = httpx.post("https://api.groq.com/openai/v1/chat/completions",
-                           headers={"Authorization": f"Bearer {key}"},
-                           json=body, timeout=60)
-            if r.status_code == 200:
-                return r.json()["choices"][0]["message"]["content"]
-            last = f"{r.status_code}:{r.text[:100]}"
-            if r.status_code in (429, 401, 403):
-                continue  # prova prossima key
-        except Exception as e:
-            last = str(e)
-            continue
+        for model in GROQ_MODELS:
+            body = {
+                "model": model,
+                "messages": msgs,
+                "temperature": temperature,
+                "max_completion_tokens": max_tokens,
+                "reasoning_effort": "low",
+            }
+            if json_mode:
+                body["response_format"] = {"type": "json_object"}
+            try:
+                r = httpx.post("https://api.groq.com/openai/v1/chat/completions",
+                               headers={"Authorization": f"Bearer {key}"},
+                               json=body, timeout=30)
+                if r.status_code == 200:
+                    return r.json()["choices"][0]["message"].get("content") or ""
+                last = f"{r.status_code}:{r.text[:100]}"
+                if r.status_code == 404:
+                    continue  # prova prossimo modello
+                if r.status_code in (429, 401, 403):
+                    break  # prova prossima key
+            except Exception as e:
+                last = str(e)
+                break
     raise RuntimeError(f"groq fallito: {last}")
 
 
@@ -96,18 +114,20 @@ def query_tree(topic: str, intent: str, n: int = 6, *, lang: str = "en") -> list
         return []
 
 
-# ---------- Tavily (ricerca web, API nostra) ----------
+# ---------- Tavily (ricerca web parallela con round-robin sulle 4 key) ----------
 def tavily_search(query: str, *, max_results: int = 5, depth: str = "basic") -> list[dict]:
-    for key in _TAVILY or [""]:
+    if not _TAVILY:
+        return []
+    for _ in range(len(_TAVILY)):
+        with _TAV_LOCK:
+            key = next(_TAV_CYCLE)
         try:
             r = httpx.post("https://api.tavily.com/search",
                            json={"api_key": key, "query": query, "max_results": max_results,
                                  "search_depth": depth, "include_answer": False},
-                           timeout=40)
+                           timeout=20)
             if r.status_code == 200:
                 return r.json().get("results", [])
-            if r.status_code in (429, 401, 432):
-                continue
         except Exception:
             continue
     return []
@@ -194,33 +214,38 @@ def enrich(topic: str, fields: list[str], *, intent: str = "", n_queries: int = 
     seen = set()
     spec_sites = ("crutchfield", "sonicelectronix", "manufacturer", "jbl.", "pioneer",
                   "alpine", "kicker", "rockford", "hertz", "caraudio")
-    for q in queries:
-        for res in tavily_search(q, max_results=per_query):
-            u = res.get("url")
-            if u and u not in seen:
-                seen.add(u)
-                sources.append({"title": res.get("title"), "url": u})
-                corpus.append(f"[{res.get('title','')}] {res.get('content','')}")
-    # scrape profondo: prima i siti-scheda noti, poi le altre pagine (dimensioni spesso solo li').
-    # + trascrizione dei video YouTube.
-    yt_done = 0
-    for s in sources:
-        u = s["url"]
-        if ("youtube.com" in u or "youtu.be" in u) and yt_done < 2:
-            tr = youtube_transcript(u)
-            if tr:
-                corpus.append(f"[VIDEO {s['title']}]\n{tr[:6000]}")
-                s["kind"] = "video-transcript"
-                yt_done += 1
-    # ordina i non-youtube: spec-sites prima
+    # 1. Parallel Tavily web search across all generated tree queries
+    if queries:
+        with ThreadPoolExecutor(max_workers=min(6, len(queries))) as ex:
+            batches = list(ex.map(lambda q: tavily_search(q, max_results=per_query), queries))
+        for batch in batches:
+            for res in batch:
+                u = res.get("url")
+                if u and u not in seen:
+                    seen.add(u)
+                    sources.append({"title": res.get("title"), "url": u})
+                    corpus.append(f"[{res.get('title','')}] {res.get('content','')}")
+
+    # 2. Parallel deep scrape (YouTube via Supadata + top spec pages via Firecrawl)
+    yt_sources = [s for s in sources if "youtube.com" in s["url"] or "youtu.be" in s["url"]][:2]
     non_yt = [s for s in sources if "youtube" not in s["url"] and "youtu.be" not in s["url"]]
     non_yt.sort(key=lambda s: 0 if any(k in s["url"].lower() for k in spec_sites) else 1)
-    budget = max(scrape_top, 3)
-    for s in non_yt[:budget]:
-        md = firecrawl_scrape(s["url"])
-        if md:
-            corpus.append(f"[SCHEDA {s['title']}]\n{md[:7000]}")
-            s["kind"] = "scraped-specs"
+    budget = max(scrape_top, 2)
+    fc_sources = non_yt[:budget]
+
+    with ThreadPoolExecutor(max_workers=max(1, len(yt_sources) + len(fc_sources))) as ex:
+        yt_futs = [(s, ex.submit(youtube_transcript, s["url"], timeout=15.0)) for s in yt_sources]
+        fc_futs = [(s, ex.submit(firecrawl_scrape, s["url"], timeout=20.0)) for s in fc_sources]
+        for s, fut in yt_futs:
+            tr = fut.result()
+            if tr:
+                corpus.append(f"[VIDEO {s['title']}]\n{str(tr)[:6000]}")
+                s["kind"] = "video-transcript"
+        for s, fut in fc_futs:
+            md = fut.result()
+            if md:
+                corpus.append(f"[SCHEDA {s['title']}]\n{md[:7000]}")
+                s["kind"] = "scraped-specs"
     text = "\n\n".join(corpus)
     fld = extract_fields(text, fields, context=topic) if text else {}
     return {"topic": topic, "fields": fld, "sources": sources, "queries": queries}

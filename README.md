@@ -45,6 +45,23 @@ Run from the repo root (the `amazon_search` package sits one level down). Works 
 Termux too — `termux-open` (auto browser launch) is best-effort and silently skipped if
 unavailable.
 
+## Discover buying criteria from archived videos
+
+Run from the repository root with Groq already configured. Input is a JSON object
+whose keys are YouTube video IDs and whose values are lists of `{"t": seconds, "text": caption}`.
+Supply an actual use case so the analysis can explain why a finding matters.
+
+```powershell
+py -3.11 -m amazon_search "Dashcam front and rear, recording while parked" --discover-video "../CONSEGNA_RICERCA_DASHCAM/06_Mappa_Video/trascrizioni_timestamp.json" --discovery-output "./discovery.json"
+```
+
+Each finding includes a source caption, timestamp, practical consequence and follow-up
+check. The second model pass checks the proposed finding against the cited captions.
+Model variants remain unresolved until checked separately. Repeat the command with
+the same output path to resume. Increase `--discovery-windows` to extend coverage.
+Use `--video-id` and `--from-second` for focused replays. The default processes up to six
+windows, so results describe sampled passages.
+
 ## Project layout
 
 ```

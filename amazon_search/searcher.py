@@ -8,9 +8,10 @@ Priority:
 from __future__ import annotations
 
 import os
+import re
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 
 import httpx
 
@@ -35,10 +36,44 @@ class AmazonProduct:
     link: str
     prime: bool
     in_stock: bool
-    source: str  # "serpapi" | "searchapi"
+    source: str  # "serpapi" | "searchapi" | "scrape"
     bullets: list[str] = field(default_factory=list)
     specs: dict[str, str] = field(default_factory=dict)
     dedup_note: str | None = None  # set by --dedup: "same item also seen for €X less"
+    coupon: str | None = None
+    net_price: float | None = None
+    old_price: float | None = None
+    bought_last_month: str | None = None
+    badges: list[str] = field(default_factory=list)
+    stock_note: str | None = None
+    sponsored: bool = False
+
+
+_PRODUCT_FIELDS = {f.name for f in fields(AmazonProduct)}
+
+
+def compute_net_price(price: float | None, coupon_text: str | None) -> float | None:
+    """Calcola il prezzo netto reale scontando coupon singoli (€ o %), ignorando promo multi-pezzo."""
+    if price is None or not coupon_text:
+        return price
+    txt = str(coupon_text)
+    if re.search(r"\b(when you buy|on any \d|acquistando \d)\b", txt, re.I):
+        return price
+    final_price = re.fullmatch(r"\s*you pay\s*€\s*(\d+(?:[.,]\d{1,2})?)\s+with voucher\s*", txt, re.I)
+    if final_price:
+        amount = float(final_price.group(1).replace(",", "."))
+        return amount if 0 < amount <= price else price
+    m_pct = re.search(r"(\d+(?:[.,]\d+)?)\s*%", txt)
+    if m_pct:
+        pct = float(m_pct.group(1).replace(",", "."))
+        if 0 < pct < 90:
+            return round(price * (1.0 - pct / 100.0), 2)
+    m_eur = re.search(r"(?:€\s*(\d+(?:[.,]\d+)?)|(\d+(?:[.,]\d+)?)\s*€)", txt)
+    if m_eur:
+        amt = float((m_eur.group(1) or m_eur.group(2)).replace(",", "."))
+        if 0 < amt < price:
+            return round(price - amt, 2)
+    return price
 
 
 # first word of a listing title that is NOT a brand — generic product/marketing words.
@@ -80,10 +115,10 @@ def _parse_price(item: dict) -> tuple[float | None, str]:
 
 
 def _serpapi_search(query: str, max_results: int, domain: str,
-                    price_range: tuple[float, float] | None = None) -> list[AmazonProduct] | None:
-    """Returns products or None on error. price_range=(min€, max€) usa il filtro
-    prezzo nativo Amazon (rh=p_36, centesimi): una ricerca per fascia = pool
-    bilanciato invece dei soliti primi organici tutti cheap."""
+                    price_range: tuple[float, float] | None = None,
+                    sort_by: str | None = None) -> list[AmazonProduct] | None:
+    """Returns ALL organic products from fetched SerpAPI pages (~60/page per 1 credit).
+    Never truncates before caching so zero paid items are wasted."""
     key = os.environ.get("SERPAPI_KEY", "")
     if not key or not quota.check("serpapi"):
         return None
@@ -94,8 +129,7 @@ def _serpapi_search(query: str, max_results: int, domain: str,
     }.get(domain.upper(), f"amazon.{domain.lower()}")
 
     try:
-        # una pagina SerpAPI = ~15-22 organici = 1 credito; per pool grandi (100+)
-        # si pagina finché servono risultati. Stop a pagina vuota o quota esaurita.
+        # 1 pagina SerpAPI restituisce fino a ~60 prodotti per 1 singolo credito!
         raw: list[dict] = []
         page = 1
         with httpx.Client(timeout=TIMEOUT) as client:
@@ -108,12 +142,13 @@ def _serpapi_search(query: str, max_results: int, domain: str,
                     "k": query,
                     "amazon_domain": amazon_domain,
                     "api_key": key,
-                    "num": max_results,
                     "page": page,
                 }
                 if price_range:
                     lo, hi = price_range
                     params["rh"] = f"p_36:{int(lo*100)}-{int(hi*100)}"
+                if sort_by:
+                    params["s"] = sort_by
                 resp = client.get(f"{SERPAPI_BASE}/search.json", params=params)
                 resp.raise_for_status()
                 batch = resp.json().get("organic_results") or []
@@ -124,15 +159,27 @@ def _serpapi_search(query: str, max_results: int, domain: str,
 
         seen_asins: set[str] = set()
         products = []
-        for item in raw[:max_results]:
-            if item.get("asin"):
-                if item["asin"] in seen_asins:
-                    continue
-                seen_asins.add(item["asin"])
-            price_val, price_str = _parse_price(item)
+        # Parsiamo TUTTI gli item ricevuti (non tagliamo a max_results qui, così la cache salva tutti i ~60 prodotti!)
+        for item in raw:
             asin = item.get("asin", "")
-            link = item.get("link") or (f"https://{amazon_domain}/dp/{asin}" if asin else "#")
+            if asin:
+                if asin in seen_asins:
+                    continue
+                seen_asins.add(asin)
+            price_val, price_str = _parse_price(item)
+            old_val = item.get("extracted_old_price")
+            try:
+                old_val = float(old_val) if old_val is not None else None
+            except (TypeError, ValueError):
+                old_val = None
+            coupon_txt = item.get("save_with_coupon") or (
+                "; ".join(str(x) for x in item.get("offers", [])) if isinstance(item.get("offers"), list) and item.get("offers") else None
+            )
+            net_val = compute_net_price(price_val, coupon_txt)
+            link = item.get("link_clean") or item.get("link") or (f"https://www.{amazon_domain}/dp/{asin}" if asin else "#")
             delivery = str(item.get("delivery", ""))
+            stock_txt = item.get("stock") or item.get("availability")
+            badges = [str(b) for b in (item.get("badges") or []) if b]
 
             products.append(AmazonProduct(
                 title=item.get("title", ""),
@@ -145,8 +192,15 @@ def _serpapi_search(query: str, max_results: int, domain: str,
                 thumbnail=item.get("thumbnail"),
                 link=link,
                 prime="Prime" in delivery or bool(item.get("prime")),
-                in_stock=str(item.get("availability", "")).lower() not in ("out of stock", "non disponibile"),
+                in_stock=str(stock_txt or "").lower() not in ("out of stock", "non disponibile"),
                 source="serpapi",
+                coupon=coupon_txt,
+                net_price=net_val,
+                old_price=old_val,
+                bought_last_month=item.get("bought_last_month"),
+                badges=badges,
+                stock_note=str(stock_txt) if stock_txt else None,
+                sponsored=bool(item.get("sponsored", False)),
             ))
         return products if products else None
     except Exception as e:
@@ -276,33 +330,41 @@ class AmazonSearcher:
         self,
         query: str,
         *,
-        max_results: int = 10,
+        max_results: int = 25,
         max_price: float | None = None,
         min_stars: float | None = None,
         domain: str = "IT",
         price_range: tuple[float, float] | None = None,
+        sort_by: str | None = None,
+        include_sponsored: bool = False,
     ) -> list[AmazonProduct]:
         start_time = time.time()
-        # la fascia prezzo fa parte dell'identità della ricerca (cache separata)
-        cache_query = f"{query}|band{price_range[0]}-{price_range[1]}" if price_range else query
+        parts = [query]
+        if price_range:
+            parts.append(f"band{price_range[0]}-{price_range[1]}")
+        if sort_by:
+            parts.append(f"sort:{sort_by}")
+        cache_query = "|".join(parts)
         quota_before = {
             "serpapi": quota.used("serpapi"),
             "canopy": quota.used("canopy"),
             "searchapi": quota.used("searchapi"),
         }
 
-        # 1. Check cache
-        cached = cache.get(cache_query, domain, max_price, min_stars)
-        if cached:
-            products = []
-            for item in cached:
-                p = AmazonProduct(**item)
-                products.append(p)
-            # Apply filters to cached products
+        # 1. Check full-page cache (keyed without max_price/min_stars so all ~60 items are reusable)
+        cached = cache.get(cache_query, domain, None, None) or cache.get(cache_query, domain, max_price, min_stars)
+        if cached and len(cached) >= min(max_results, 15):
+            products = [
+                AmazonProduct(**{k: v for k, v in item.items() if k in _PRODUCT_FIELDS})
+                for item in cached
+            ]
+            if not include_sponsored:
+                products = [p for p in products if not p.sponsored]
             if max_price is not None:
-                products = [p for p in products if p.price is None or p.price <= max_price]
+                products = [p for p in products if (p.net_price or p.price) is None or (p.net_price or p.price) <= max_price]
             if min_stars is not None:
                 products = [p for p in products if p.stars is None or p.stars >= min_stars]
+            products = products[:max_results]
             print(f"[cache hit] {len(products)} prodotti")
 
             duration = time.time() - start_time
@@ -318,11 +380,11 @@ class AmazonSearcher:
             return products
 
         # 2. Parallel search: SerpAPI + SearchAPI
-        products: list[AmazonProduct] = []
+        raw_products: list[AmazonProduct] = []
         source_used = None
         with ThreadPoolExecutor(max_workers=2) as executor:
             futures = {
-                executor.submit(_serpapi_search, query, max_results, domain, price_range): "serpapi",
+                executor.submit(_serpapi_search, query, max_results, domain, price_range, sort_by): "serpapi",
             }
             if config_search.SEARCHAPI_ENABLED:
                 futures[executor.submit(_searchapi_search, query, max_results, domain)] = "searchapi"
@@ -330,31 +392,32 @@ class AmazonSearcher:
             for future in as_completed(futures, timeout=config_search.PARALLEL_TIMEOUT_PER_API + 5):
                 result = future.result()
                 if result:
-                    products = result
+                    raw_products = result
                     source_used = futures[future]
-                    print(f"[{source_used} OK] {len(products)} prodotti")
+                    print(f"[{source_used} OK] {len(raw_products)} prodotti grezzi salvati")
                     break
 
-        if not products:
-            # ultima spiaggia GRATIS: GET diretto della SERP (0 crediti). Testato live:
-            # 200 senza captcha con UA mobile. Fragile per natura (HTML può cambiare,
-            # possibile rate-limit) — per questo è SOLO fallback, mai primo canale.
-            products = _scrape_search(query, max_results, domain, price_range) or []
-            if products:
+        if not raw_products:
+            raw_products = _scrape_search(query, max_results, domain, price_range) or []
+            if raw_products:
                 source_used = "scrape"
-                print(f"[scrape fallback] {len(products)} prodotti (0 crediti, dati parziali)")
+                print(f"[scrape fallback] {len(raw_products)} prodotti (0 crediti, dati parziali)")
 
-        if not products:
+        if not raw_products:
             raise RuntimeError("Nessun risultato dalle API disponibili.")
 
-        # 3. Apply filters
+        # 3. Cache ALL fetched products (~60/page) BEFORE filtering/slicing so zero paid items are lost!
+        cache.set(cache_query, domain, None, None, raw_products)
+
+        # 4. Apply caller filters & slice
+        products = list(raw_products)
+        if not include_sponsored:
+            products = [p for p in products if not p.sponsored]
         if max_price is not None:
-            products = [p for p in products if p.price is None or p.price <= max_price]
+            products = [p for p in products if (p.net_price or p.price) is None or (p.net_price or p.price) <= max_price]
         if min_stars is not None:
             products = [p for p in products if p.stars is None or p.stars >= min_stars]
-
-        # 4. Cache results
-        cache.set(cache_query, domain, max_price, min_stars, products)
+        products = products[:max_results]
 
         duration = time.time() - start_time
         quota_after = {

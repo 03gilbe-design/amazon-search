@@ -32,7 +32,7 @@ def get(query: str, domain: str, max_price: float | None, min_stars: float | Non
         if age > CACHE_TTL:
             return None  # Expired
 
-        data = json.loads(cache_file.read_text())
+        data = json.loads(cache_file.read_text(encoding="utf-8", errors="replace"))
         return data.get("products", [])
     except Exception:
         return None
@@ -65,10 +65,17 @@ def set(query: str, domain: str, max_price: float | None, min_stars: float | Non
                     "prime": p.prime,
                     "in_stock": p.in_stock,
                     "source": p.source,
+                    "coupon": getattr(p, "coupon", None),
+                    "net_price": getattr(p, "net_price", None),
+                    "old_price": getattr(p, "old_price", None),
+                    "bought_last_month": getattr(p, "bought_last_month", None),
+                    "badges": getattr(p, "badges", []),
+                    "stock_note": getattr(p, "stock_note", None),
+                    "sponsored": getattr(p, "sponsored", False),
                 }
                 for p in products
             ],
-        }, indent=2))
+        }, ensure_ascii=False, indent=2), encoding="utf-8")
     except Exception as e:
         print(f"⚠ Cache write failed: {e}")
 

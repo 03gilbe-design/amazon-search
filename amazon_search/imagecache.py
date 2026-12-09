@@ -124,33 +124,87 @@ def image_urls(asin: str, domain: str = "it", n: int = 3,
         
     return []
 
-def local_path(asin: str, domain: str = "it", *, timeout: float = 8.0) -> str:
+def local_path(asin: str, domain: str = "it", *, thumb_url: str = "", timeout: float = 6.0) -> str:
     """Scarica la foto principale del prodotto su disco e ritorna il percorso assoluto.
-    
-    Usato principalmente per il confronto pHash/SIFT che richiede file locali.
+
+    Controlla PRIMA il file su disco (zero I/O di rete se già cachato) e usa thumb_url
+    diretto quando fornito da SerpAPI evitando lo scraping lento di /dp/ASIN.
     """
-    urls = image_urls(asin, domain=domain, n=1)
-    if not urls:
+    if not asin:
         return ""
-        
-    img_url = urls[0]
     _CACHE.mkdir(exist_ok=True)
-    
-    # Nome file deterministico basato su ASIN per semplicità e velocità
     fp = _CACHE / f"{asin}.jpg"
-    if fp.exists() and fp.stat().st_size > 0:
+    if fp.exists() and fp.stat().st_size > 200:
         return str(fp)
-        
+
+    img_url = thumb_url
+    if not img_url:
+        urls = image_urls(asin, domain=domain, n=1, retries=1, timeout=timeout)
+        if not urls:
+            return ""
+        img_url = urls[0]
+
     try:
-        with httpx.Client(timeout=timeout, follow_redirects=True) as client:
+        with httpx.Client(headers=_HEADERS, timeout=timeout, follow_redirects=True) as client:
             r = client.get(img_url)
             if r.status_code == 200 and len(r.content) > 200:
                 fp.write_bytes(r.content)
                 return str(fp)
     except Exception:
         pass
-        
+
     return ""
+
+
+def local_paths_batch(items: list[tuple[str, str]], domain: str = "it", *, timeout: float = 6.0) -> dict[str, str]:
+    """Scarica in parallelo le miniature mancanti per una lista di (asin, thumb_url)."""
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+
+    _CACHE.mkdir(exist_ok=True)
+    found: dict[str, str] = {}
+    todo: list[tuple[str, str]] = []
+    seen: set[str] = set()
+
+    for asin, thumb_url in items:
+        if not asin or asin in seen:
+            continue
+        seen.add(asin)
+        fp = _CACHE / f"{asin}.jpg"
+        if fp.exists() and fp.stat().st_size > 200:
+            found[asin] = str(fp)
+        else:
+            todo.append((asin, thumb_url))
+
+    if not todo:
+        return found
+
+    def _dl(client: httpx.Client, asin: str, thumb_url: str) -> tuple[str, str]:
+        url = thumb_url
+        if not url:
+            urls = image_urls(asin, domain=domain, n=1, retries=1, timeout=timeout)
+            url = urls[0] if urls else ""
+        if not url:
+            return asin, ""
+        fp = _CACHE / f"{asin}.jpg"
+        try:
+            r = client.get(url)
+            if r.status_code == 200 and len(r.content) > 200:
+                fp.write_bytes(r.content)
+                return asin, str(fp)
+        except Exception:
+            pass
+        return asin, ""
+
+    workers = min(10, len(todo))
+    with httpx.Client(headers=_HEADERS, timeout=timeout, follow_redirects=True) as client:
+        with ThreadPoolExecutor(max_workers=workers) as ex:
+            futs = [ex.submit(_dl, client, a, u) for a, u in todo]
+            for fut in as_completed(futs):
+                asin, path = fut.result()
+                if path:
+                    found[asin] = path
+
+    return found
 
 def data_uri(url: str, *, timeout: float = 8.0) -> str:
     """Scarica un'immagine e la restituisce codificata come base64 data URI."""
