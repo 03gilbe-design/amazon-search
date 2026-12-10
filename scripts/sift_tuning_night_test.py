@@ -3,7 +3,7 @@ import time
 from pathlib import Path
 import cv2
 import numpy as np
-from amazon_search.imagecache import local_path
+from amazon_search.amazon.imagecache import local_path
 
 def get_inliers(img1_path, img2_path):
     try:

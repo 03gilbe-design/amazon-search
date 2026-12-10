@@ -5,13 +5,13 @@
 Modulo locale e gratuito: dato un insieme di video (titolo, descrizione, trascrizione) li divide in gruppi informativi, scopre da solo i prodotti citati e ordina i video da approfondire. Nessuna API a pagamento. Il calcolo pesante va eseguito su Kaggle (vedi `POLITICA_RISORSE.md`).
 
 ## Da zero, partendo dal nome di un prodotto
-1. **Raccogli i metadati** dei video con gli strumenti gia' presenti nel progetto (`amazon_search/youtube_data.py`, `video_census.py`) e salvali in `meta.json`: `{id: {"title","description"?,"segments"?}}`.
+1. **Raccogli i metadati** dei video con gli strumenti gia' presenti nel progetto (`amazon_search/video/youtube_data.py`, `video_census.py`) e salvali in `meta.json`: `{id: {"title","description"?,"segments"?}}`.
 2. **Facoltativo: profilo.** Un JSON `{intent, queries{lingua:[...]}, topics{nome:{pattern,relevance}}}` con `relevance` in `candidate|alternative|background|off_topic`. Si puo' far scrivere a un'AI dal solo nome del prodotto. Senza profilo il modulo scopre i gruppi e i prodotti ma non ordina per rilevanza.
 3. **Lancia:** `python -m amazon_search.video_organizer meta.json --profile profilo.json --out risultati --cache cache_emb`
 4. **Leggi:** `groups.json` (gruppi con parole caratteristiche), `ranking.csv` (prodotto, gruppo, priorita', temi, astensione), `selection.csv` (video diversificati da approfondire, piu' un campione dal rumore per stimare i falsi negativi), `report.json` (tempi, gruppi, rumore).
 
 ## Il comando unico (modalita' gratuita, senza AI)
-`python -X utf8 -m amazon_search.video_pipeline "nome prodotto" --out cartella --request "cosa ti interessa" [--meta meta.json] [--evidence-db prove.db] [--frames 3] [--validation 60]`
+`python -X utf8 -m amazon_search.video.video_pipeline "nome prodotto" --out cartella --request "cosa ti interessa" [--meta meta.json] [--evidence-db prove.db] [--frames 3] [--validation 60]`
 - Senza chiave YouTube lo dice e usa yt-dlp (solo titoli); con `--meta` accetta metadati gia' raccolti (`{id: {title, description?, segments?}}`).
 - Trascrizioni: cache, sottotitoli locali (`--subs-dir`), yt-dlp; il costo e' contato (`transcripts.py`). Supadata a pagamento solo con `allow_paid=True` da codice.
 - Senza il modello e5 gia' scaricato usa un embedding a hash (non capisce i sinonimi); la rilevanza (`relevance.py`) funziona comunque sul testo.

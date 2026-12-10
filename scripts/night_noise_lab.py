@@ -30,7 +30,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from amazon_search.scoring import _tfidf_vectors, _cosine_sim, _unique_title_words
+from amazon_search.amazon.scoring import _tfidf_vectors, _cosine_sim, _unique_title_words
 
 PRIV = Path(__file__).resolve().parent.parent / "private"
 CONFIG_PATH = PRIV / "noise_lab_config.json"

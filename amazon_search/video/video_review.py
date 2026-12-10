@@ -50,7 +50,7 @@ def search_videos(queries: list[str], out_dir: str, *, target: int = 45,
         return videos
 
     try:
-        from amazon_search.youtube_data import YouTubeClient, YouTubeError
+        from amazon_search.video.youtube_data import YouTubeClient, YouTubeError
         client = YouTubeClient()
         for query in queries:
             found = client.search(query, max_results=per_query)
@@ -228,7 +228,7 @@ def _ytdlp_transcript_fallback(vid: str, tdir: str, sub_langs: str) -> tuple[str
 def fetch_transcripts(out_dir: str, *, sub_langs: str = "en.*,it.*", allow_paid: bool = False) -> int:
     """Trascrizioni + flag affiliato. Le trascrizioni passano da `transcripts.TranscriptStore` (cache, fonti gratuite, costi contati);
     Supadata (a pagamento) solo con allow_paid=True."""
-    from amazon_search.transcripts import TranscriptStore
+    from amazon_search.video.transcripts import TranscriptStore
     videos_path = os.path.join(out_dir, "videos.json")
     videos = _load(videos_path, {})
     tdir = os.path.join(out_dir, "transcripts")

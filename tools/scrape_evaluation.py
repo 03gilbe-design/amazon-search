@@ -6,7 +6,7 @@ from pathlib import Path
 sys.path.append(rstr(Path.home() / "amazon_search", ".claude", "worktrees", "amazon-improvements", "webui"))
 from app import JOBS, _build_dataset_job
 sys.path.append(rstr(Path.home() / "amazon_search"))
-from amazon_search.searcher import AmazonSearcher
+from amazon_search.amazon.searcher import AmazonSearcher
 
 def run_scraping_test():
     print("=== AVVIO TEST SCRAPING (Online vs Offline) ===")

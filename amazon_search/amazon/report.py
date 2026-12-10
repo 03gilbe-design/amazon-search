@@ -6,12 +6,12 @@ imagecache (httpx) e render (presentazione). Una categoria = una funzione
 che mappa i prodotti in Card; il motore fa il resto.
 
 Uso libreria:
-    from amazon_search.report import collect, to_pdf
+    from amazon_search.amazon.report import collect, to_pdf
     items = collect("subwoofer underseat", n=12, specs=True)   # lista dict arricchiti
     # ... costruisci sezioni/Card con render.py ...
 
 Uso CLI (lista veloce):
-    python -m amazon_search.report "subwoofer underseat" --specs
+    python -m amazon_search.amazon.report "subwoofer underseat" --specs
 """
 from __future__ import annotations
 import json
@@ -22,11 +22,11 @@ from dataclasses import asdict
 from pathlib import Path
 
 import amazon_search.config  # noqa: F401  carica le key in env
-from amazon_search.searcher import AmazonSearcher
-from amazon_search import imagecache
+from amazon_search.amazon.searcher import AmazonSearcher
+from amazon_search.amazon import imagecache
 
 try:
-    from amazon_search.specs import fetch_specs
+    from amazon_search.amazon.specs import fetch_specs
 except Exception:  # specs opzionale
     fetch_specs = None
 
@@ -40,7 +40,7 @@ def collect(query: str, *, n: int = 12, domain: str = "IT",
     that only need the flat dict list, not the full SearchResult. `images_top`/`images`
     keep their old two-thumbnail behavior (pipeline.py's --dedup path downloads a
     single photo for pHash, a different use case)."""
-    from amazon_search import pipeline
+    from amazon_search.amazon import pipeline
 
     result = pipeline.run(query, n=n, domain=domain, specs=specs, rank=False)
     items = [asdict(p) for p in result.products]
@@ -82,7 +82,7 @@ def _find_chrome() -> str | None:
 def _cli() -> None:
     args = sys.argv[1:]
     if not args:
-        print('uso: python -m amazon_search.report "query" [--specs] [--n 12] [--json out.json]')
+        print('uso: python -m amazon_search.amazon.report "query" [--specs] [--n 12] [--json out.json]')
         return
     query = args[0]
     specs = "--specs" in args

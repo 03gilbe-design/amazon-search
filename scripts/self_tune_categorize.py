@@ -19,7 +19,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from amazon_search.scoring import _tfidf_vectors, _cosine_sim, _unique_title_words, categorize
+from amazon_search.amazon.scoring import _tfidf_vectors, _cosine_sim, _unique_title_words, categorize
 
 
 def load_ground_truth() -> list[dict]:

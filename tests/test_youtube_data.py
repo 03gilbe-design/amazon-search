@@ -5,7 +5,7 @@ from pathlib import Path
 
 import httpx
 
-from amazon_search.youtube_data import YouTubeClient, YouTubeError
+from amazon_search.video.youtube_data import YouTubeClient, YouTubeError
 
 
 class YouTubeDataTest(unittest.TestCase):

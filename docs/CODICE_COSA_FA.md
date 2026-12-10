@@ -32,7 +32,7 @@ Livello: quello che il codice FA, non quello che dice MAPPA.md.
 | `cache` | Cache disco 1 ora, per query, `~/.amazon_search_cache/` | json | **atomi/infrastruttura** (ok) | F | - |
 | `quota` | Contatore crediti mensili per API (`~/.amazon_quota.json`), blocca prima del limite gratuito | json | infrastruttura (ok) | F | - |
 | `llm` | Ordina i prodotti per qualita'/prezzo e scrive 1-2 frasi di consiglio; rotazione su ~15 chiavi Groq/Cerebras/OpenRouter | prodotti -> ordine + frase | **relazioni** (MAPPA: orchestrazione, fuori posto) | F | Groq, Cerebras, OpenRouter (chiavi, tier gratuiti) |
-| `night_runner` | Batch notturno da `queries.txt`: retry, resume (`state.json`), tetto budget, 1 HTML per query | `queries.txt` -> `~/amazon_search_out/*.html` + `runner_log.jsonl` | orchestrazione (ok) | SC (nessuno lo importa; `python -m amazon_search.night_runner`). **Default rotto**: cerca `amazon_search/queries.txt`, che non esiste (il file e' in radice): serve `--queries` | SerpAPI |
+| `night_runner` | Batch notturno da `queries.txt`: retry, resume (`state.json`), tetto budget, 1 HTML per query | `queries.txt` -> `~/amazon_search_out/*.html` + `runner_log.jsonl` | orchestrazione (ok) | SC (nessuno lo importa; `python -m amazon_search.amazon.night_runner`). **Default rotto**: cerca `amazon_search/queries.txt`, che non esiste (il file e' in radice): serve `--queries` | SerpAPI |
 
 ### Atomi (raccolta)
 
@@ -155,7 +155,7 @@ Ordinata per rischio, dal piu' sicuro. Verifica basata sui miei import (`ast`), 
 ### Rischio basso (importati solo da test o da un modulo; spostare insieme)
 6. `spec_parser` (solo subwoofer): usato solo da `test_subwoofer_mock.py` (ignorato). Se si sposta, nessun import del pacchetto si rompe. `README.md` lo elenca come "technical spec extraction": correggere il README.
 7. `enrich`: nessun import dal flusso; `tests/test_core.py` importa `text_ok` da li'. Spostando serve aggiornare il test.
-8. Gruppo "caso fototerapia" = `video_census`, `video_triage`, `video_comment_triage`, `video_provenance`, `video_group_titles`, `video_compare_labels`, `video_ingest_batch`, `learning/light_census.py`. Si importano tra loro (`video_comment_triage` -> `video_census`; `video_ingest_batch` -> `video_compare_labels`), nessuno dal resto. Si possono spostare **tutti insieme** in un sottopacchetto (es. `amazon_search/casi_luce/`); i comandi `python -m amazon_search.video_triage ...` cambierebbero nome. Nota: `video_census` legge percorsi fissi in `~/amazon_search_out/light_therapy_*`.
+8. Gruppo "caso fototerapia" = `video_census`, `video_triage`, `video_comment_triage`, `video_provenance`, `video_group_titles`, `video_compare_labels`, `video_ingest_batch`, `learning/light_census.py`. Si importano tra loro (`video_comment_triage` -> `video_census`; `video_ingest_batch` -> `video_compare_labels`), nessuno dal resto. Si possono spostare **tutti insieme** in un sottopacchetto (es. `amazon_search/casi_luce/`); i comandi `python -m amazon_search.video.video_triage ...` cambierebbero nome. Nota: `video_census` legge percorsi fissi in `~/amazon_search_out/light_therapy_*`.
 9. `montage`: lasciare `build_montage` (usato da `main`); `build_color/word/palette_scatter` e `build_cluster_graph` non importati da nessuno nel repo.
 
 ### Duplicati veri (da unificare, non da spostare)
@@ -191,19 +191,19 @@ Tutti da lanciare dalla radice del repo (il pacchetto sta un livello sotto). Ver
 | Senza AI | `llm` | `... --no-llm` | |
 | Vedere quota / cache / log | `quota`, `cache`, `logger` | `python -m amazon_search --quota` ; `--cache-status` ; `--clear-cache` ; `--log-summary` ; `--clear-log` | |
 | Test di ricerca (3 query) | `config_search` | `python -m amazon_search --test` | consuma SerpAPI |
-| Batch notturno | `night_runner` | `python -m amazon_search.night_runner --queries queries.txt --budget 30 --out C:/amz_out` | default `amazon_search/queries.txt` non esiste: passare `--queries` |
-| Lista rapida in terminale / JSON | `report` | `python -m amazon_search.report "subwoofer underseat" --specs --n 12 --json out.json` | |
+| Batch notturno | `night_runner` | `python -m amazon_search.amazon.night_runner --queries queries.txt --budget 30 --out C:/amz_out` | default `amazon_search/queries.txt` non esiste: passare `--queries` |
+| Lista rapida in terminale / JSON | `report` | `python -m amazon_search.amazon.report "subwoofer underseat" --specs --n 12 --json out.json` | |
 | Cercare video e trascrizioni | `video_review` | `python -m amazon_search "dashcam" --video-research cartella_out` | usa YouTube API, poi yt-dlp; se c'e' Groq lancia anche la scoperta criteri |
 | Scoprire criteri dalle trascrizioni | `video_discovery` | `python -m amazon_search "scenario d'uso" --discover-video trascrizioni_timestamp.json --discovery-output out.json [--video-id ID] [--from-second N] [--discovery-windows 6]` | serve Groq |
 | Organizzare video in gruppi + priorita' | `video_organizer` | `python -m amazon_search.video_organizer meta.json [--profile p.json] [--out cartella] [--budget 60] [--cache dir]` | serve `sentence-transformers`, umap, sklearn; lento su CPU |
-| Censire video fototerapia | `video_census` | `python -m amazon_search.video_census --out cartella [--pages 3] [--query "..."] [--offline]` | legge file fissi in `~/amazon_search_out` |
-| Scremare coda video | `video_triage` | `python -m amazon_search.video_triage cartella` | cartella con `catalogo.csv`, `metadata.json` |
-| Indizi dai commenti | `video_comment_triage` | `python -m amazon_search.video_comment_triage cartella [--limit 8]` | |
-| Provenienza video | `video_provenance` | `python -m amazon_search.video_provenance cartella` | |
-| Gruppi ambigui per titolo | `video_group_titles` | `python -m amazon_search.video_group_titles cartella` | |
+| Censire video fototerapia | `video_census` | `python -m amazon_search.video.video_census --out cartella [--pages 3] [--query "..."] [--offline]` | legge file fissi in `~/amazon_search_out` |
+| Scremare coda video | `video_triage` | `python -m amazon_search.video.video_triage cartella` | cartella con `catalogo.csv`, `metadata.json` |
+| Indizi dai commenti | `video_comment_triage` | `python -m amazon_search.video.video_comment_triage cartella [--limit 8]` | |
+| Provenienza video | `video_provenance` | `python -m amazon_search.video.video_provenance cartella` | |
+| Gruppi ambigui per titolo | `video_group_titles` | `python -m amazon_search.video.video_group_titles cartella` | |
 | Esplorare playlist dei canali | `video_channel_discovery` | `python -m amazon_search.video_channel_discovery cartella [--pages 2] [--seed-video ID]` | |
-| Confrontare etichette con riferimento | `video_compare_labels` | `python -m amazon_search.video_compare_labels riferimento.csv predizioni.jsonl` | |
-| Validare lotti ciechi | `video_ingest_batch` | `python -m amazon_search.video_ingest_batch archivio.zip lotto.jsonl risposta.jsonl out.json` | |
+| Confrontare etichette con riferimento | `video_compare_labels` | `python -m amazon_search.video.video_compare_labels riferimento.csv predizioni.jsonl` | |
+| Validare lotti ciechi | `video_ingest_batch` | `python -m amazon_search.video.video_ingest_batch archivio.zip lotto.jsonl risposta.jsonl out.json` | |
 | Archivio prove locale | `learning` | `python -m amazon_search.learning import --source f.jsonl --db x.db --dataset-id D --source-name N --source-version V --category C --kind review --period historical` ; poi `extract`, `classify`, `report` | `extract/classify` richiedono `--model` locale |
 | Riferimento gold/silver | `refbench` | **nessun comando**: solo libreria (`RefBench(path).add_dataset(...)`) | non verificato in uso reale |
 | Catalogo Bright Data (sola lettura) | `brightdata` | `python scripts/brightdata_registry.py` | non verificato (non ho aperto lo script) |

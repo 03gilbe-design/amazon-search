@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 from zipfile import ZipFile
 
-from amazon_search.video_compare_labels import VALID
+from amazon_search.video.video_compare_labels import VALID
 
 FIELDS = {"id", "tema", "tipo", "rilevanza", "fase_evidenza", "motivazione", "verifica_successiva"}
 

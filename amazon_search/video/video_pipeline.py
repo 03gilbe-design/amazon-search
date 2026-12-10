@@ -1,6 +1,6 @@
 """UN comando dal nome del prodotto ai gruppi e alle prove, gratis e senza AI obbligatoria.
 
-    python -m amazon_search.video_pipeline "nome prodotto" --out cartella [--request "camera posteriore"] [--meta meta.json]
+    python -m amazon_search.video.video_pipeline "nome prodotto" --out cartella [--request "camera posteriore"] [--meta meta.json]
 
 Passi: varianti della query -> raccolta video -> trascrizioni (cache, fonti gratuite) -> gruppi (video_organizer) -> rilevanza per la richiesta
 -> prove con citazione (learning) -> verifica su fotogrammi (opzionale) -> sottoinsieme da giudicare a mano (opzionale) -> riepilogo.md.
@@ -36,13 +36,13 @@ def load_meta(path):
 def have_youtube_key():
     if os.environ.get('YOUTUBE_API_KEY'): return True
     try:
-        from amazon_search.youtube_data import credential
+        from amazon_search.video.youtube_data import credential
         credential(); return True
     except Exception: return False
 
 
 def collect(product, request, out, max_videos, say):
-    from amazon_search import video_review
+    from amazon_search.video import video_review
     if have_youtube_key(): say('Chiave YouTube trovata: uso la YouTube Data API (cache locale, tetti di quota).')
     else: say('ATTENZIONE chiave YouTube NON trovata (imposta YOUTUBE_API_KEY, oppure passa --meta file.json). Uso la ricerca gratuita con yt-dlp: solo id, canale e titolo, senza descrizioni.')
     v = video_review.search_videos(query_variants(product, request), str(out), target=max_videos, per_query=max(5, min(20, max_videos // 3 + 1)))
@@ -82,7 +82,7 @@ def run(product, out, meta_path=None, request='', synonyms=(), max_videos=30, n_
         S('ERRORE nessun video raccolto. Cosa fare: (1) imposta YOUTUBE_API_KEY, oppure (2) installa yt-dlp, oppure (3) passa --meta con i metadati gia\' raccolti.')
         (out / 'riepilogo.md').write_text('# Nessun video\n\n' + '\n'.join(f'- {m}' for m in log), encoding='utf-8'); return None
     # 3. trascrizioni
-    from amazon_search.transcripts import TranscriptStore
+    from amazon_search.video.transcripts import TranscriptStore
     store = TranscriptStore(out / 'cache_trascrizioni', subs_dir=subs_dir); S('Fonti trascrizioni: ' + ', '.join(k for k, v in store.capabilities().items() if v) + '.')
     if not store.capabilities()['ytdlp'] and not subs_dir: S('yt-dlp non installato e nessuna --subs-dir: niente trascrizioni, si lavora su titolo e descrizione.')
     for i in list(meta)[:n_transcripts]:
@@ -104,7 +104,7 @@ def run(product, out, meta_path=None, request='', synonyms=(), max_videos=30, n_
     # 5. rilevanza + prove
     rel = None
     if request:
-        from amazon_search.relevance import score_request
+        from amazon_search.video.relevance import score_request
         rel = score_request(meta, request, synonyms, embedder=emb if semantic else None)
         with open(out / 'rilevanza.csv', 'w', newline='', encoding='utf-8') as f:
             w = csv.writer(f); w.writerow(['rango', 'id', 'titolo', 'verdetto', 'lessicale', 'semantico', 'prova_da', 'secondo', 'link', 'estratto', 'da_guardare_nei_frame'])
@@ -118,7 +118,7 @@ def run(product, out, meta_path=None, request='', synonyms=(), max_videos=30, n_
             S(f"Prove con citazione: {ev['claims']} da {ev['finestre']} finestre (estrattore: {ev['estrattore']}). " + ev['note'])
         else: S('Archivio prove non richiesto (--evidence-db): passo saltato.')
         if frames:
-            from amazon_search import frame_check
+            from amazon_search.video import frame_check
             todo = {r['id']: [r['t'] if r['t'] is not None else 30, (r['t'] or 30) + 20] for r in rel if r['needs_visual_check']}
             todo = dict(list(todo.items())[:frames])
             if todo:
@@ -130,7 +130,7 @@ def run(product, out, meta_path=None, request='', synonyms=(), max_videos=30, n_
     elif evidence_db or frames: S('--evidence-db e --frames servono con --request: passi saltati.')
     # 6. sottoinsieme da giudicare
     if validation:
-        from amazon_search import validation_set as vs
+        from amazon_search.video import validation_set as vs
         strata = {r['id']: r['verdict'] for r in rel} if rel else None
         items, key = vs.make_sample(meta, validation, seed=0, strata=strata)
         vs.write_csv(items, out / 'DA_GIUDICARE.csv'); json.dump(key, open(out / 'CHIAVE_CAMPIONAMENTO_NON_APRIRE.json', 'w', encoding='utf-8'), indent=1)

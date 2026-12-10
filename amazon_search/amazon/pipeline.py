@@ -18,7 +18,7 @@ Execution order matters and is deliberate, not arbitrary:
 from __future__ import annotations
 from dataclasses import dataclass, field
 
-from amazon_search.searcher import AmazonProduct, AmazonSearcher
+from amazon_search.amazon.searcher import AmazonProduct, AmazonSearcher
 
 
 @dataclass
@@ -58,7 +58,7 @@ def run(query: str, *,
         categories: dict[str, list[str]] | None = None) -> SearchResult:
     """Run the full pipeline once, returning everything computed — the report renders
     from this single object, nothing is a side file."""
-    from amazon_search import scoring
+    from amazon_search.amazon import scoring
 
     searcher = AmazonSearcher()
     if price_bands:
@@ -100,7 +100,7 @@ def run(query: str, *,
         if not hasattr(p, "source_kind"):
             p.source_kind = "organic"
     if pull_asins:
-        from amazon_search.specs import fetch_specs as _fs
+        from amazon_search.amazon.specs import fetch_specs as _fs
         pulled_specs = _fs(pull_asins, domain=domain) if specs else {}
         known = {p.asin for p in products}
         for asin in pull_asins:
@@ -121,7 +121,7 @@ def run(query: str, *,
     if specs:
         top_asins = [p.asin for p in products[:6] if p.asin]
         if top_asins:
-            from amazon_search.specs import fetch_specs
+            from amazon_search.amazon.specs import fetch_specs
             specs_data = fetch_specs(top_asins, domain=domain)
             for p in products:
                 if p.asin in specs_data:
@@ -135,8 +135,8 @@ def run(query: str, *,
     families: list[dict] = []
     cached_img_paths: dict[str, str] | None = None
     if dedup and len(products) > 1:
-        from amazon_search import imagecache
-        from amazon_search import dedup as dedup_mod
+        from amazon_search.amazon import imagecache
+        from amazon_search.amazon import dedup as dedup_mod
 
         cached_img_paths = imagecache.local_paths_batch(
             [(p.asin, p.thumbnail or "") for p in products if p.asin],
@@ -210,7 +210,7 @@ def run(query: str, *,
     video_claims: list[dict] = []
     video_coverage: dict = {}
     if videos and video_out_dir:
-        from amazon_search import video_review as vr
+        from amazon_search.video import video_review as vr
         video_claims = vr.load_claims(video_out_dir)
         video_coverage = vr.coverage(video_claims)
 
@@ -232,7 +232,7 @@ def run(query: str, *,
         # own group instead of leaving keyword categorize()'s coarse buckets to absorb
         # them. Keyword categorize() becomes the FALLBACK label, only for items
         # visual_cluster didn't group with anyone.
-        from amazon_search import imagecache
+        from amazon_search.amazon import imagecache
         if cached_img_paths is None:
             cached_img_paths = imagecache.local_paths_batch(
                 [(p.asin, p.thumbnail or "") for p in products if p.asin],
@@ -261,7 +261,7 @@ def run(query: str, *,
     # query variants — deterministic is free, always try it; AI only on request (costs a call)
     query_variants: list[str] = []
     if suggest_queries and products:
-        from amazon_search import query_suggest as qs
+        from amazon_search.amazon import query_suggest as qs
         query_variants = qs.deterministic_variants(query, products)
         if rank:  # only bother with the paid call if AI is enabled at all this run
             query_variants += qs.ai_variants(query, products)

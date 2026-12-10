@@ -1,4 +1,4 @@
-from amazon_search import relevance, frame_check
+from amazon_search.video import relevance, frame_check
 
 
 def test_relevance_selfcheck():

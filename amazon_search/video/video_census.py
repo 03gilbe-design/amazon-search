@@ -1,7 +1,7 @@
 import argparse,csv,json,re,unicodedata
 from collections import Counter
 from pathlib import Path
-from amazon_search.youtube_data import YouTubeClient,YouTubeError
+from amazon_search.video.youtube_data import YouTubeClient,YouTubeError
 
 QUERIES=[
  'Beurer TL95','Innolux Lucia LED bright light','Lumie Brazil light box',

@@ -6,7 +6,7 @@ import hashlib
 import re
 from pathlib import Path
 
-from amazon_search.relevance import windows
+from amazon_search.video.relevance import windows
 from .batch import extract_pending_reviews
 from .rules import RuleExtractor
 from .store import LearningStore

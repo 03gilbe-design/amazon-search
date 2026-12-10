@@ -16,7 +16,8 @@ from dataclasses import dataclass, field, fields
 import httpx
 
 import amazon_search.config  # noqa: F401 — loads keys into env
-from amazon_search import cache, config_search, logger, quota
+from amazon_search import cache, logger, quota
+from amazon_search.amazon import config_search
 
 SERPAPI_BASE = "https://serpapi.com"
 SEARCHAPI_BASE = "https://www.searchapi.io"

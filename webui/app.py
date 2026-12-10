@@ -77,7 +77,7 @@ def _save_learned(data: dict) -> None:
 def _run_job(job_id: str, payload: dict) -> None:
     job = JOBS[job_id]
     try:
-        from amazon_search import pipeline
+        from amazon_search.amazon import pipeline
         job["log"].append(f"searching '{payload['query']}' ...")
         result = pipeline.run(
             payload["query"],
@@ -391,8 +391,8 @@ def _async_calculate_phash_families(products):
     if any(p.family_id for p in products):
         return
     try:
-        from amazon_search.dedup import phash_families
-        from amazon_search import imagecache
+        from amazon_search.amazon.dedup import phash_families
+        from amazon_search.amazon import imagecache
         import json
         import os
         from pathlib import Path
@@ -726,8 +726,8 @@ def run_clustering():
         labels = brc.fit_predict(X)
         
     elif method == "hybrid":
-        from amazon_search import imagecache
-        from amazon_search import scoring
+        from amazon_search.amazon import imagecache
+        from amazon_search.amazon import scoring
         
         # Risolvi i percorsi delle immagini locali
         images = {}
@@ -780,7 +780,7 @@ def run_clustering():
     import hashlib
     import io
     from PIL import Image
-    from amazon_search.scoring import _color_distance
+    from amazon_search.amazon.scoring import _color_distance
     
     # Cache globale per non riscaricare le thumbnail ad ogni ricalcolo
     if not hasattr(app, '_img_hash_cache'):
@@ -838,8 +838,8 @@ def run_clustering():
         m = re.search(r'/images/I/([^._\s]+)', url)
         return m.group(1) if m else url
 
-    from amazon_search import imagecache
-    from amazon_search.scoring import _dominant_color, _color_distance
+    from amazon_search.amazon import imagecache
+    from amazon_search.amazon.scoring import _dominant_color, _color_distance
     domain = job["result"].filters.get("domain", "it").lower()
 
     clusters = {}
@@ -1366,9 +1366,9 @@ def upload_image():
     file_path = temp_path / f.filename
     f.save(str(file_path))
     
-    from amazon_search.scoring import _dominant_color, _color_distance
+    from amazon_search.amazon.scoring import _dominant_color, _color_distance
     import concurrent.futures
-    from amazon_search import imagecache
+    from amazon_search.amazon import imagecache
     
     color = _dominant_color(str(file_path))
     job_id = request.form.get("job_id")
@@ -1412,7 +1412,7 @@ def upload_image():
 @app.route("/api/image/<asin>")
 def api_image(asin):
     """Proxy locale per servire le immagini dei prodotti eludendo blocchi CORS/Referer del browser."""
-    from amazon_search import imagecache
+    from amazon_search.amazon import imagecache
     from flask import send_file, redirect
     # Prova a prendere dal db/cache locale (o scaricare on-the-fly con timeout breve)
     fp = imagecache.local_path(asin, timeout=5.0)

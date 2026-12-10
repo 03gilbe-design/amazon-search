@@ -1,4 +1,5 @@
-from amazon_search import transcripts, keys
+from amazon_search.video import transcripts
+from amazon_search import keys
 
 
 def test_transcripts_selfcheck():

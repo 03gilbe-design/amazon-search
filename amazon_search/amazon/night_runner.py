@@ -37,12 +37,13 @@ while _home in sys.path:
 sys.path.append(_home)
 
 import json  # noqa: E402
-from amazon_search.report import collect  # noqa: E402
-from amazon_search import quota, config_search  # noqa: E402
-from amazon_search.render import Card, Section, Tag, render_html  # noqa: E402
+from amazon_search.amazon.report import collect  # noqa: E402
+from amazon_search import quota
+from amazon_search.amazon import config_search  # noqa: E402
+from amazon_search.amazon.render import Card, Section, Tag, render_html  # noqa: E402
 
 # ---------------- config default (sovrascrivibili da CLI) ----------------
-PKG = Path(__file__).resolve().parent
+PKG = Path(__file__).resolve().parent.parent  # cartella amazon_search/ (il modulo sta in amazon/)
 QUERIES_FILE = PKG / "queries.txt"
 OUT_DIR = Path.home() / "amazon_search_out"
 STATE_FILE = OUT_DIR / "state.json"

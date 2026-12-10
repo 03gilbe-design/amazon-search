@@ -75,7 +75,7 @@ def main(query, max_price, budget, min_stars, results, specs, dedup, make_montag
     if video_research:
         if not query:
             raise click.UsageError("Specifica categoria o scenario da ricercare")
-        from amazon_search import video_review
+        from amazon_search.video import video_review
         queries = [query + suffix for suffix in
                    (" review test", " comparison real test", " problems measurement")]
         videos = video_review.search_videos(queries, str(video_research),
@@ -87,7 +87,7 @@ def main(query, max_price, budget, min_stars, results, specs, dedup, make_montag
         if archive.exists() and keys and not no_llm:
             from itertools import cycle
             import httpx
-            from amazon_search.video_discovery import discover
+            from amazon_search.video.video_discovery import discover
             key_cycle = cycle(keys)
             import hashlib
             fingerprint = hashlib.sha256(archive.read_bytes() + query.encode("utf-8")).hexdigest()[:12]
@@ -109,8 +109,8 @@ def main(query, max_price, budget, min_stars, results, specs, dedup, make_montag
 
         import httpx
 
-        from amazon_search.video_discovery import discover
-        from amazon_search.video_review import _all_groq_keys, _groq_json
+        from amazon_search.video.video_discovery import discover
+        from amazon_search.video.video_review import _all_groq_keys, _groq_json
 
         if not query or not discovery_output or no_llm:
             raise click.UsageError("Specifica scenario d'uso e --discovery-output; serve il modello")
@@ -151,7 +151,7 @@ def main(query, max_price, budget, min_stars, results, specs, dedup, make_montag
         return
 
     from amazon_search import logger as log_module
-    from amazon_search import config_search
+    from amazon_search.amazon import config_search
 
     if log_summary:
         log_module.print_summary()
@@ -164,7 +164,7 @@ def main(query, max_price, budget, min_stars, results, specs, dedup, make_montag
 
     if test:
         console.print("[bold]Test suite — 3 ricerche predefinite[/bold]\n")
-        from amazon_search.searcher import AmazonSearcher
+        from amazon_search.amazon.searcher import AmazonSearcher
         searcher = AmazonSearcher()
         for i, test_cfg in enumerate(config_search.TEST_QUERIES, 1):
             try:
@@ -186,15 +186,15 @@ def main(query, max_price, budget, min_stars, results, specs, dedup, make_montag
         console.print("[red]Specifica una query. Es: amazon-search \"subwoofer 200W\"[/red]")
         sys.exit(1)
 
-    from amazon_search import pipeline
-    from amazon_search.html_gen import generate_report
+    from amazon_search.amazon import pipeline
+    from amazon_search.amazon.html_gen import generate_report
 
     criteria_list = _parse_kv_list(criteria)
     junk_list = _parse_kv_list(junk)
     pull_list = _parse_kv_list(pull_asins)
     categories = None
     if category_preset:
-        from amazon_search.config_search import CATEGORY_PRESETS
+        from amazon_search.amazon.config_search import CATEGORY_PRESETS
         categories = CATEGORY_PRESETS.get(category_preset)
         if categories is None:
             console.print(f"[red]Preset '{category_preset}' sconosciuto. Disponibili: {', '.join(CATEGORY_PRESETS)}[/red]")
@@ -238,8 +238,8 @@ def main(query, max_price, budget, min_stars, results, specs, dedup, make_montag
 
     montage_path = None
     if make_montage:
-        from amazon_search import imagecache
-        from amazon_search.montage import build_montage
+        from amazon_search.amazon import imagecache
+        from amazon_search.amazon.montage import build_montage
         paths = {p.asin: imagecache.local_path(p.asin, domain=domain.lower())
                  for p in result.products if p.asin}
         paths = {a: fp for a, fp in paths.items() if fp}
@@ -261,7 +261,7 @@ def main(query, max_price, budget, min_stars, results, specs, dedup, make_montag
     table.add_column("Prime", justify="center")
 
     for i, p in enumerate(result.products, 1):
-        from amazon_search.html_gen import _stars
+        from amazon_search.amazon.html_gen import _stars
         table.add_row(
             str(i),
             p.title[:50],

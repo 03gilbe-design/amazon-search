@@ -4,7 +4,7 @@
 
 Il progetto segue la stessa idea del `video_organizer`: **atomi** (dati grezzi) → **gruppi** (atomi di secondo livello) → **relazioni** (confronti, prove, decisioni).
 
-## Il pacchetto `amazon_search/` per livello
+## Il pacchetto `amazon_search/` per livello (vedi la tabella in fondo per le cartelle)
 | Livello | Moduli |
 |---|---|
 | **Atomi: raccogliere** | `searcher`, `brightdata`, `imagecache`, `enrich`, `specs`, `youtube_data`, `video_census`, `cache`, `quota` |
@@ -29,6 +29,7 @@ Il progetto segue la stessa idea del `video_organizer`: **atomi** (dati grezzi) 
 Dalla radice sono stati rimossi 8 file di prova o patch una tantum (`diff.txt`, `test.py`, `lazy.py`, `temp.js`, `test.js`, `test_syntax.js`, `patch_ui.py`, `venn_fix.py`) e gli altri 32 file sono stati spostati per scopo. Restano recuperabili dalla cronologia: `git show d5be86c:<nome file>`.
 
 ## Tabella dei moduli di `amazon_search/`
+Dove stanno: i moduli di area Amazon sono in `amazon_search/amazon/`, quelli di area Video in `amazon_search/video/`; `main`, `__main__`, `config`, `keys`, `cache`, `quota`, `logger`, `llm`, `brightdata`, `refbench`, `video_organizer` e `learning/` restano nella radice del pacchetto (gli ultimi tre non si spostano: li importano i kernel Kaggle). I vecchi nomi (`amazon_search.pipeline`, `python -m amazon_search.report`...) funzionano ancora grazie all'alias in `amazon_search/__init__.py`.
 Ricavata da docstring e import (via `ast`) e confrontata a campione con `CODICE_COSA_FA.md` (verificati `enrich`, `render`, `html_gen`, `montage`, `scoring`, `video_organizer`). Area: **Amazon** = ricerca prodotti, **Video** = analisi video YouTube, **Comune** = usato da entrambe o infrastruttura. Livello: raccolta, elaborazione intermedia, approfondimento, controllo qualita'; per i moduli di infrastruttura scrivo "supporto" perche' nessuno dei quattro livelli descrive una cache o un log.
 
 | Modulo | Area | Livello | Cosa fa |

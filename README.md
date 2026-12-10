@@ -34,13 +34,13 @@ The code follows the same idea: atoms (collect) -> groups (organize) -> relation
 
 ![The four-step pipeline: search, optional specs, optional AI enrich, render](docs/flow.png)
 
-1. **Search** (`amazon_search/searcher.py`) — SerpAPI Amazon search, mobile HTML parsing,
+1. **Search** (`amazon_search/amazon/searcher.py`) — SerpAPI Amazon search, mobile HTML parsing,
    price/star filters.
 2. **Specs** (`specs.py` (subwoofer regex parser moved to `experiments/casi/spec_parser.py`)) — fetches technical specifications for
    the top candidates (optional, costs API credits).
-3. **Enrich** (`amazon_search/enrich.py`, `llm.py`) — optional AI ranking/comparison pass against
+3. **Enrich** (`amazon_search/amazon/enrich.py`, `llm.py`) — optional AI ranking/comparison pass against
    a budget or free-text criteria.
-4. **Render** (`amazon_search/render.py`, `html_gen.py`) — a single self-contained HTML report:
+4. **Render** (`amazon_search/amazon/render.py`, `html_gen.py`) — a single self-contained HTML report:
    image cache inlined, comparison table, per-product breakdown.
 5. **Cache + quota** (`amazon_search/cache.py`, `quota.py`) — repeated queries don't re-spend API
    credits; `--quota` / `--cache-status` show what's left before you run.
@@ -79,24 +79,32 @@ windows, so results describe sampled passages.
 
 ```
 amazon_search/            the package (import as amazon_search / python -m amazon_search)
-  main.py __main__.py       CLI entry point (click), thin wrapper over pipeline.run()
-  pipeline.py                the one search+enrich flow, in a deliberate order (see below)
-  searcher.py                SerpAPI search + mobile HTML parsing
-  specs.py                   technical spec extraction
-  enrich.py llm.py           optional AI ranking/comparison pass
-  render.py html_gen.py      HTML report generation (generate_report(), sectioned)
-  imagecache.py              product image caching (inlined into the report)
+  main.py __main__.py       CLI entry point (click), thin wrapper over amazon/pipeline.run()
+  config.py keys.py          configuration and API keys
   cache.py quota.py          API cache + quota tracking
-  config.py config_search.py configuration
-  logger.py                  run logging
-  report.py                  library-style wrapper over pipeline.run(), used by night_runner.py
-  scoring.py                 feature-fit scoring + negative-sampling exclusion (generic)
-  query_suggest.py           query variants — deterministic (free) + AI (opt-in, --suggest-queries)
-  dedup.py                   rebrand/same-mold detection: pHash photos (incl. mirrored/resized),
-                             numeric title+bullet fingerprint, pseudo-brand signal, confidence
-  montage.py                 numbered thumbnail grid, embedded in the report with --montage
-  video_review.py            factual claims + coverage mined from real YouTube review transcripts
-                             (channel diversity, affiliate-link detection in descriptions)
+  logger.py llm.py           run logging; AI ranking/comparison (rotating providers)
+  brightdata.py              read-only Bright Data catalog (zero-spend)
+  video_organizer.py refbench.py learning/
+                             kept at the package root: the Kaggle kernels import them by name
+  amazon/                   Amazon product search
+    pipeline.py              the one search+enrich flow, in a deliberate order (see below)
+    searcher.py specs.py     SerpAPI search + mobile HTML parsing; technical specs
+    enrich.py                optional online enrichment (not called by the pipeline)
+    render.py html_gen.py    HTML report generation (generate_report(), sectioned)
+    imagecache.py            product image caching (inlined into the report)
+    config_search.py         search constants and category presets
+    report.py night_runner.py  library-style wrapper over pipeline.run(); nightly batch
+    scoring.py               feature-fit scoring + negative-sampling exclusion (generic)
+    query_suggest.py         query variants (deterministic + AI, --suggest-queries)
+    dedup.py                 rebrand/same-mold detection (pHash, numeric fingerprint, SIFT)
+    montage.py               numbered thumbnail grid, embedded in the report with --montage
+  video/                    YouTube video analysis
+    video_review.py          factual claims + coverage mined from real YouTube review transcripts
+    youtube_data.py transcripts.py video_census.py ...   collection and review queue
+    video_pipeline.py        one command from product name to groups and evidence
+    relevance.py frame_check.py validation_set.py        relevance and quality checks
+  (old names such as amazon_search.pipeline or python -m amazon_search.report still work:
+   see the alias in amazon_search/__init__.py)
 scripts/                  standalone PowerShell runners (night batch job)
 tests/                    regression tests over the pure-logic core (python -m unittest discover tests)
 docs/                     README images

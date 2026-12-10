@@ -350,7 +350,7 @@ def merge_similar_clusters(products: list, assignment: dict[str, str], images: d
 
     Ungrouped singletons (assignment doesn't cover them) are left untouched; this only
     operates on products that already got a label from an earlier pass."""
-    from amazon_search.searcher import AmazonProduct
+    from amazon_search.amazon.searcher import AmazonProduct
 
     by_label: dict[str, list] = {}
     for p in products:

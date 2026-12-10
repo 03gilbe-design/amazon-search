@@ -4,8 +4,8 @@ import csv
 import json
 from pathlib import Path
 
-from amazon_search.video_census import signals
-from amazon_search.youtube_data import YouTubeClient, YouTubeError
+from amazon_search.video.video_census import signals
+from amazon_search.video.youtube_data import YouTubeClient, YouTubeError
 
 
 def main():

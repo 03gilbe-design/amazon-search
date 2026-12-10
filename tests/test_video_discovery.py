@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock
 
-from amazon_search.video_discovery import discover
+from amazon_search.video.video_discovery import discover
 
 
 class VideoDiscoveryTest(unittest.TestCase):

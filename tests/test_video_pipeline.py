@@ -1,5 +1,5 @@
 import csv, json, os, tempfile
-from amazon_search import validation_set, video_pipeline
+from amazon_search.video import validation_set, video_pipeline
 
 
 def test_validation_set_selfcheck():

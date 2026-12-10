@@ -10,10 +10,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from amazon_search.dedup import (numeric_fingerprint, spec_families, price_spread,
+from amazon_search.amazon.dedup import (numeric_fingerprint, spec_families, price_spread,
                                  pseudo_brand_score, rebrand_confidence)
-from amazon_search.video_review import coverage, _vtt_to_text
-from amazon_search.enrich import text_ok
+from amazon_search.video.video_review import coverage, _vtt_to_text
+from amazon_search.amazon.enrich import text_ok
 
 
 class TestNumericFingerprint(unittest.TestCase):
@@ -159,7 +159,7 @@ class TestPhashTransforms(unittest.TestCase):
             import imagehash  # noqa: F401
         except ImportError:
             self.skipTest("PIL/imagehash non installati")
-        from amazon_search.dedup import phash_families
+        from amazon_search.amazon.dedup import phash_families
         import tempfile, os
         # immagine sintetica asimmetrica (le rotazioni devono cambiare l'hash naive)
         im = Image.new("RGB", (200, 160), "white")
@@ -222,7 +222,7 @@ class TestTurboCacheAndConcurrency(unittest.TestCase):
     def test_specs_cache_backstop_and_hit(self):
         import tempfile
         from unittest.mock import patch
-        from amazon_search import specs
+        from amazon_search.amazon import specs
 
         with tempfile.TemporaryDirectory() as tmp:
             with patch.object(specs, "_SPECS_CACHE_DIR", Path(tmp)):
@@ -255,7 +255,7 @@ class TestTurboCacheAndConcurrency(unittest.TestCase):
     def test_imagecache_batch_disk_first_no_network(self):
         import tempfile
         from unittest.mock import patch
-        from amazon_search import imagecache
+        from amazon_search.amazon import imagecache
 
         with tempfile.TemporaryDirectory() as tmp:
             cdir = Path(tmp)
@@ -266,7 +266,7 @@ class TestTurboCacheAndConcurrency(unittest.TestCase):
                 self.assertEqual(res.get("B0TESTIMG1"), str(jpg))
 
     def test_compute_net_price_coupons(self):
-        from amazon_search.searcher import compute_net_price
+        from amazon_search.amazon.searcher import compute_net_price
         self.assertAlmostEqual(compute_net_price(179.99, "Save €20.00 with coupon"), 159.99)
         self.assertAlmostEqual(compute_net_price(100.0, "Save 15% at checkout"), 85.0)
         self.assertAlmostEqual(compute_net_price(189.99, "You pay €170.99 with voucher"), 170.99)

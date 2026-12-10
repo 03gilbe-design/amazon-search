@@ -1,7 +1,7 @@
 import csv, tempfile, os
 from amazon_search.learning.rules import RuleExtractor
 from amazon_search.learning.video_link import record_video_evidence
-from amazon_search.relevance import score_request
+from amazon_search.video.relevance import score_request
 
 
 def test_rules_extractor_cites_verbatim():

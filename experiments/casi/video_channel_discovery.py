@@ -5,7 +5,7 @@ import json
 import re
 from pathlib import Path
 
-from amazon_search.youtube_data import YouTubeClient
+from amazon_search.video.youtube_data import YouTubeClient
 
 CANDIDATE = re.compile(
     r"\b(?:SAD lamps?|tageslichtlamp\w*|happylight\w*|light therapy lamps?|BOXelite"

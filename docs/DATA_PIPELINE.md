@@ -7,7 +7,7 @@ One page. If a file isn't listed here, the app doesn't need it.
 | Store | Path | What | Written by |
 |---|---|---|---|
 | Search cache | `~/.amazon_search_cache/*.json` | one file per (query+filters): products with title/price/stars/thumbnail/asin. TTL 1h for reuse as "fresh", kept on disk forever for the dataset pool | `amazon_search/cache.py` after every search |
-| Image cache | `~/.amazon_report_cache/*.jpg` | product thumbnails by ASIN (for pHash/SIFT) | `amazon_search/imagecache.py` on demand |
+| Image cache | `~/.amazon_report_cache/*.jpg` | product thumbnails by ASIN (for pHash/SIFT) | `amazon_search/amazon/imagecache.py` on demand |
 | Offline DB | `~/.amazon_search_offline.json` | frozen snapshot (242 products) used by ML scripts | manual export (Gemini session) |
 | Your labels | `~/.amazon_search_learned_categories.json` | `{query: {asin: category}}` + `_global` merge + `_categories` list. Every click in the categorizer writes here immediately | `webui/app.py /api/set_category` |
 | Ground truth | `~/amazon_search_reports/ground_truth_dataset.json` | 264 labeled rows (asin,title,thumbnail,category) — THE dataset for method testing | `scripts/` export |

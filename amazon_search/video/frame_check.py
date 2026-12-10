@@ -14,7 +14,7 @@ import subprocess
 import sys
 import tempfile
 
-from amazon_search.relevance import _plain
+from amazon_search.video.relevance import _plain
 
 
 def find_tesseract():
