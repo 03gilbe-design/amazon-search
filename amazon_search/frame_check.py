@@ -30,7 +30,7 @@ def download_lowres(vid, tmpdir, max_mb=40, timeout=300):
     exe = shutil.which('yt-dlp')
     cmd = [exe] if exe else [sys.executable, '-m', 'yt_dlp']
     try:
-        subprocess.run(cmd + ['-f', 'worst[ext=mp4]/worst', '--max-filesize', f'{max_mb}M', '-o', os.path.join(tmpdir, f'{vid}.%(ext)s'),
+        subprocess.run(cmd + ['-f', 'wv*[vcodec^=avc1]/wv*[ext=mp4]/wv*/worst', '--max-filesize', f'{max_mb}M', '-o', os.path.join(tmpdir, f'{vid}.%(ext)s'),
                               '--no-warnings', f'https://www.youtube.com/watch?v={vid}'], capture_output=True, text=True, timeout=timeout)
     except (OSError, subprocess.TimeoutExpired): return None
     f = [p for p in glob.glob(os.path.join(tmpdir, f'{vid}.*')) if not p.endswith(('.part', '.ytdl'))]
