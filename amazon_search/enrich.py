@@ -35,12 +35,8 @@ def _load_keys() -> dict:
     return keys
 
 _K = _load_keys()
-_GROQ = []
-for _gn in ("GROQ_KEY", "GROQ_KEY2", "GROQ_KEY3", "GROQ_KEY4",
-            "GROQ_API_KEY", "GROQ_API_KEY2", "GROQ_API_KEY3",
-            "GROQ_API_KEY4", "GROQ_API_KEY5", "GROQ_API_KEY6", "GROQ_API_KEY7"):
-    if _K.get(_gn) and _K[_gn] not in _GROQ:
-        _GROQ.append(_K[_gn])
+from amazon_search.keys import groq_keys
+_GROQ = groq_keys(env=_K)
 _TAVILY = [_K[k] for k in ("TAVILY_KEY", "TAVILY_KEY2", "TAVILY_KEY3", "TAVILY_KEY4") if _K.get(k)]
 _FIRECRAWL = [_K[k] for k in ("FIRECRAWL_API_KEY", "FIRECRAWL_KEY2", "FIRECRAWL_KEY3") if _K.get(k)]
 _SUPADATA = _K.get("SUPADATA_KEY", "")

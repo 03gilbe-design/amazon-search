@@ -19,17 +19,10 @@ _CLIENT = httpx.Client(timeout=TIMEOUT)
 
 # Provider configs: (env_key_name, base_url, model, max_tokens_param, extra_body)
 _GROQ_EXTRA = {"reasoning_effort": "low"}
+# tutti i nomi Groq possibili (la scelta vera avviene a chiamata: _load_key salta quelli senza valore)
+GROQ_KEY_NAMES = ["GROQ_KEY", "GROQ_KEY2", "GROQ_KEY3", "GROQ_KEY4"] + [f"GROQ_API_KEY{i}" for i in range(2, 8)]
 _PROVIDERS = [
-    ("GROQ_KEY",       "https://api.groq.com/openai/v1", "openai/gpt-oss-20b", "max_completion_tokens", _GROQ_EXTRA),
-    ("GROQ_KEY2",      "https://api.groq.com/openai/v1", "openai/gpt-oss-20b", "max_completion_tokens", _GROQ_EXTRA),
-    ("GROQ_KEY3",      "https://api.groq.com/openai/v1", "openai/gpt-oss-20b", "max_completion_tokens", _GROQ_EXTRA),
-    ("GROQ_KEY4",      "https://api.groq.com/openai/v1", "openai/gpt-oss-20b", "max_completion_tokens", _GROQ_EXTRA),
-    ("GROQ_API_KEY2",  "https://api.groq.com/openai/v1", "openai/gpt-oss-20b", "max_completion_tokens", _GROQ_EXTRA),
-    ("GROQ_API_KEY3",  "https://api.groq.com/openai/v1", "openai/gpt-oss-20b", "max_completion_tokens", _GROQ_EXTRA),
-    ("GROQ_API_KEY4",  "https://api.groq.com/openai/v1", "openai/gpt-oss-20b", "max_completion_tokens", _GROQ_EXTRA),
-    ("GROQ_API_KEY5",  "https://api.groq.com/openai/v1", "openai/gpt-oss-20b", "max_completion_tokens", _GROQ_EXTRA),
-    ("GROQ_API_KEY6",  "https://api.groq.com/openai/v1", "openai/gpt-oss-20b", "max_completion_tokens", _GROQ_EXTRA),
-    ("GROQ_API_KEY7",  "https://api.groq.com/openai/v1", "openai/gpt-oss-20b", "max_completion_tokens", _GROQ_EXTRA),
+    *[(n, "https://api.groq.com/openai/v1", "openai/gpt-oss-20b", "max_completion_tokens", _GROQ_EXTRA) for n in GROQ_KEY_NAMES],
     ("CEREBRAS_KEY2",  "https://api.cerebras.ai/v1", "gpt-oss-120b", "max_completion_tokens", _GROQ_EXTRA),
     ("CEREBRAS_KEY3",  "https://api.cerebras.ai/v1", "gpt-oss-120b", "max_completion_tokens", _GROQ_EXTRA),
     ("OPENROUTER_KEY",  "https://openrouter.ai/api/v1", "openai/gpt-oss-20b:free", "max_tokens", {}),

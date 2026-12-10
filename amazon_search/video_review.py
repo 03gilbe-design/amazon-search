@@ -225,49 +225,41 @@ def _ytdlp_transcript_fallback(vid: str, tdir: str, sub_langs: str) -> tuple[str
     return text, aff
 
 
-def fetch_transcripts(out_dir: str, *, sub_langs: str = "en.*,it.*") -> int:
-    """Download transcripts + affiliate flag in parallel via Supadata (fast) + yt-dlp fallback."""
+def fetch_transcripts(out_dir: str, *, sub_langs: str = "en.*,it.*", allow_paid: bool = False) -> int:
+    """Trascrizioni + flag affiliato. Le trascrizioni passano da `transcripts.TranscriptStore` (cache, fonti gratuite, costi contati);
+    Supadata (a pagamento) solo con allow_paid=True."""
+    from amazon_search.transcripts import TranscriptStore
     videos_path = os.path.join(out_dir, "videos.json")
     videos = _load(videos_path, {})
     tdir = os.path.join(out_dir, "transcripts")
     os.makedirs(tdir, exist_ok=True)
-    supa_key = os.environ.get("SUPADATA_KEY", "")
-
+    langs = tuple(dict.fromkeys(x.split(".")[0] for x in sub_langs.split(",") if x))
+    store = TranscriptStore(os.path.join(out_dir, "transcripts_cache"), langs=langs, allow_paid=allow_paid)
     todo = [vid for vid in videos if not os.path.exists(os.path.join(tdir, f"{vid}.txt"))]
     if not todo:
         return 0
 
     done = 0
     with httpx.Client(timeout=12.0, follow_redirects=True) as client:
-        def _worker(vid: str) -> tuple[str, str, bool | None]:
-            aff = _detect_affiliate_fast(client, vid)
-            segments = _supadata_timestamped(client, vid, supa_key)
-            text = " ".join(segment["text"] for segment in segments)
-            if not text:
-                text, aff_fb = _ytdlp_transcript_fallback(vid, tdir, sub_langs)
-                if aff is None:
-                    aff = aff_fb
-            return vid, text, aff, segments
+        def _worker(vid: str):
+            return vid, _detect_affiliate_fast(client, vid), store.get(vid)
 
         with ThreadPoolExecutor(max_workers=min(8, len(todo))) as ex:
-            futs = [ex.submit(_worker, v) for v in todo]
-            for fut in as_completed(futs):
-                vid, text, aff, segments = fut.result()
-                txt_fp = os.path.join(tdir, f"{vid}.txt")
-                if text:
-                    with open(txt_fp, "w", encoding="utf-8") as f:
-                        f.write(text)
-                if segments:
+            for fut in as_completed([ex.submit(_worker, v) for v in todo]):
+                vid, aff, tr = fut.result()
+                if tr["text"]:
+                    with open(os.path.join(tdir, f"{vid}.txt"), "w", encoding="utf-8") as f:
+                        f.write(tr["text"])
                     segments_path = os.path.join(out_dir, "trascrizioni_timestamp.json")
                     archive = _load(segments_path, {})
-                    archive[vid] = segments
+                    archive[vid] = tr["segments"]
                     _save(segments_path, archive)
+                    done += 1
                 if aff is not None:
                     videos[vid]["affiliate"] = aff
-                if text:
-                    done += 1
 
     _save(videos_path, videos)
+    print(store.cost_report(), flush=True)
     return done
 
 
@@ -277,17 +269,9 @@ def _chunks(s: str, n: int = 7500):
 
 
 def _all_groq_keys(explicit_key: str = "") -> list[str]:
-    names = [
-        "GROQ_KEY", "GROQ_KEY2", "GROQ_KEY3", "GROQ_KEY4",
-        "GROQ_API_KEY", "GROQ_API_KEY2", "GROQ_API_KEY3",
-        "GROQ_API_KEY4", "GROQ_API_KEY5", "GROQ_API_KEY6", "GROQ_API_KEY7",
-    ]
-    keys = [explicit_key] if explicit_key else []
-    for n in names:
-        val = os.environ.get(n, "")
-        if val and val not in keys:
-            keys.append(val)
-    return keys
+    """Compatibilita': la logica sta in amazon_search.keys."""
+    from amazon_search.keys import groq_keys
+    return groq_keys(explicit_key)
 
 
 def _groq_json(client: httpx.Client, prompt: str, keys_cycle, n_keys: int) -> str | None:
