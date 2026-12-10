@@ -16,11 +16,8 @@ Script di lavoro e sperimentazione, non parte del pacchetto. Si lanciano a mano 
 - `sift_tuning_night_test.py`, `sift_exhaustive_combinations.py`: prove SIFT sulle immagini.
 - `test_lightweight.py`, `test_time_comparison.py`: confronti TF-IDF contro IA (nonostante il nome non sono test pytest).
 
-**Video**
-- `mappa_lampade_video.py`: mappa riproducibile di video gia' individuati, con trascrizioni e timestamp.
-
 **Grafica e animazioni (HTML/SVG di esempio)**
-- `create_agent_15.py`, `create_agent_animations.py`, `create_premium_animations.py`, `create_ultra_animations.py`, `create_svg_complex.py`, `create_svg_gallery.py`, `create_assets.py`, `qa_svg_generator.py`, `check_v3.py`.
+- `create_agent_15.py`, `create_agent_animations.py`, `create_premium_animations.py`, `create_ultra_animations.py`, `create_svg_complex.py`, `create_svg_gallery.py`, `create_assets.py`, `check_v3.py`.
 
 **Agenti e ricerca su GitHub (esperimenti)**
 - `ai_dev_team_framework.py`, `ai_team_coordinator.py`, `continuous_agent_loop.py`, `github_tree_search.py`, `github_dynamic_search.py`.
