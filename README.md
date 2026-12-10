@@ -24,6 +24,12 @@ the top candidates.*
 
 Turns thousands of videos into groups you can act on: atoms (videos) -> groups -> relations. Local, free, no paid API. See [docs/VIDEO_ORGANIZER.md](docs/VIDEO_ORGANIZER.md).
 
+## Project map
+
+[![project map](docs/assets/mappa.jpg)](docs/MAPPA.md)
+
+The code follows the same idea: atoms (collect) -> groups (organize) -> relations (decide). Every folder and module is explained in [docs/MAPPA.md](docs/MAPPA.md).
+
 ## What it does
 
 ![The four-step pipeline: search, optional specs, optional AI enrich, render](docs/flow.png)

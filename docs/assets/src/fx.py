@@ -12,5 +12,6 @@ def render(svg, out, scale=2, glitch_rows=((0, 80), (585, 635)), sigma=9):
     a += rng.normal(0, sigma, a.shape[:2])[..., None]                       # grana (stessa tecnica di registro_noise.grana)
     yy, xx = np.mgrid[0:H, 0:W]; v = 1 - .22 * (((xx - W / 2) / (W / 2)) ** 2 + ((yy - H / 2) / (H / 2)) ** 2); a *= v[..., None]   # vignettatura leggera
     Image.fromarray(np.clip(a, 0, 255).astype('uint8')).save(out, optimize=True)
-for n in ('banner', 'livelli'): render(n + '.svg', n + '.png')
+G = {'banner': ((0, 20), (585, 635)), 'livelli': ((0, 50), (560, 600)), 'mappa': ((0, 40),)}
+for n in G: render(n + '.svg', n + '.png', glitch_rows=G[n])
 print('ok')

@@ -37,6 +37,10 @@ def halftone(x0, y0, w, h, step=11, rmax=4.6, side='bottom'):
             k = j / (h / step) if side == 'bottom' else 1 - j / (h / step); r = rmax * k ** 1.3
             if r > .6: o.append(f'<circle cx="{x0+i*step+(step/2 if j%2 else 0):.1f}" cy="{y0+j*step:.1f}" r="{r:.2f}" fill="{LAV}" opacity=".85"/>')
     return ''.join(o)
+import re as _re
+def logo(slug, x, y, size=26, fill=WH):
+    d = _re.search(r' d="([^"]+)"', open(__import__('os').path.join(__import__('os').path.dirname(__import__('os').path.abspath(__file__)), '..', 'logos', slug + '.svg'), encoding='utf-8').read()).group(1)
+    return f'<g transform="translate({x} {y}) scale({size/24:.3f})"><path d="{d}" fill="{fill}"/></g>'
 def svg(W, H, body): return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img"><rect width="{W}" height="{H}" fill="{BG}"/>{body}</svg>'
 # ---------------- BANNER 1280x640
 W, H = 1280, 640; b = ['<defs><clipPath id="L"><rect x="0" y="0" width="620" height="640"/></clipPath></defs><g clip-path="url(#L)">' + texture(W, H, keep=[(40, 90, 640, 560)], dim=.16) + '</g>']
@@ -63,8 +67,8 @@ for a, c, lab in links:
     ly = {'compare': 325, 'evidence?': 412}.get(lab, (y1 + y2) / 2 + 5); b.append(tag(mx + 8, ly, lab, 13, BG, LAV, 4))
 for x, y, r, lab, n in nodes:
     b.append(f'<circle cx="{x}" cy="{y}" r="{r}" fill="{BG}" fill-opacity=".92" stroke="{LAV}" stroke-width="3"/>' + atoms(x, y, r, n, hot=2) + tag(x - len(lab) * 4.5, y + r + 28, lab, 15))
-b.append(halftone(0, 560, 1280, 80)); b.append(f'<rect x="1004" y="100" width="13" height="13" fill="{HOT}"/>'); b.append(tag(1026, 60, 'picked to dig into', 13, BG, WH, 4)); b.append(tag(700, 58, 'L0 [ ] atom = video', 14, BG, WH, 4)); b.append(tag(700, 80, 'L1 ( ) group / product / type', 14, BG, WH, 4)); b.append(tag(700, 102, 'L2 -+- relation between atoms', 14, BG, WH, 4))
-open('banner.svg', 'w', encoding='utf-8').write(svg(W, H, ''.join(b)))
+b.append(halftone(0, 560, 1280, 80)); b.append(f'<rect x="1004" y="48" width="13" height="13" fill="{HOT}"/>'); b.append(tag(1026, 60, 'picked to dig into', 13, BG, WH, 4)); b.append(tag(700, 58, 'L0 [ ] atom = video', 14, BG, WH, 4)); b.append(tag(700, 80, 'L1 ( ) group / product / type', 14, BG, WH, 4)); b.append(tag(700, 102, 'L2 -+- relation between atoms', 14, BG, WH, 4))
+b.append(logo('youtube', 1196, 24, 30, WH)); b.append(t(1148, 46, 'from', 15, LAV, .8)); open('banner.svg', 'w', encoding='utf-8').write(svg(W, H, ''.join(b)))
 # ---------------- LIVELLI 1280x600
 W, H = 1280, 600; b = [texture(W, H, keep=[(30, 60, 1250, 560)], dim=.12, nblocks=14)]
 b.append(f'<rect x="24" y="24" width="1232" height="552" fill="{BG}" opacity=".9"/>')
@@ -81,5 +85,24 @@ pts = [(950, 230), (1090, 205), (1150, 320), (1010, 335), (1090, 280)]
 for a, c in [(0, 1), (1, 4), (4, 3), (3, 0), (4, 2), (1, 2)]: b.append(f'<path d="M{pts[a][0]} {pts[a][1]} H{(pts[a][0]+pts[c][0])/2} V{pts[c][1]} H{pts[c][0]}" fill="none" stroke="{LAV}" stroke-width="2" stroke-dasharray="2 6"/>')
 for (x, y) in pts: b.append(f'<circle cx="{x}" cy="{y}" r="22" fill="{LAV}"/><rect x="{x-6}" y="{y-6}" width="12" height="12" fill="{INK}"/>')
 for ax in (400, 800): b.append(t(ax, 300, '>>>', 40, LAV, w=70, weight=800))
-b.append(halftone(0, 540, 1280, 60)); open('livelli.svg', 'w', encoding='utf-8').write(svg(W, H, ''.join(b)))
+b.append(logo('youtube', 190, 66, 30, WH)); b.append(halftone(0, 540, 1280, 60)); open('livelli.svg', 'w', encoding='utf-8').write(svg(W, H, ''.join(b)))
 print('ok')
+
+# ---------------- MAPPA 1280x720
+W, H = 1280, 720; b = [texture(W, H, keep=[(30, 60, 1250, 700)], dim=.10, nblocks=10), f'<rect x="24" y="24" width="1232" height="672" fill="{BG}" opacity=".92"/>']
+b.append(t(60, 80, 'PROJECT MAP', 40, WH, w=11 * 24, weight=800)); b.append(t(60, 108, 'atoms -> groups -> relations  |  amazon_search/', 16, LAV, w=44 * 9.6))
+L = [(60, 'ATOMS: collect', ['searcher', 'brightdata', 'imagecache', 'enrich', 'spec_parser', 'youtube_data', 'video_census', 'channel_discovery']),
+     (470, 'GROUPS: organize', ['dedup', 'video_organizer', 'group_titles', 'video_triage', 'query_suggest', 'montage']),
+     (880, 'RELATIONS: decide', ['scoring', 'evidence_score', 'video_review', 'video_discovery', 'compare_labels', 'comment_triage', 'refbench', 'report'])]
+for x, nm, mods in L:
+    b.append(f'<rect x="{x-8}" y="146" width="{len(nm)*13.2+16:.0f}" height="30" fill="{LAV}"/>' + t(x, 169, nm, 22, INK, w=len(nm) * 13.2, weight=700))
+    for i, m in enumerate(mods):
+        yy = 214 + i * 34; b.append(f'<rect x="{x}" y="{yy-14}" width="12" height="12" fill="{HOT if m in ("video_organizer","refbench") else WH}"/>' + t(x + 24, yy - 2, m, 18, WH, w=len(m) * 10.8))
+for ax in (410, 820): b.append(t(ax, 300, '>>>', 34, LAV, w=62, weight=800))
+b.append(f'<line x1="60" y1="500" x2="1220" y2="500" stroke="{LAV}" stroke-width="2" stroke-dasharray="2 6"/>')
+D = [('tests/', 'automatic tests'), ('docs/', 'guides + graphics'), ('benchmarks/', 'Kaggle scripts'), ('webui/', 'local web UI'), ('scripts/', 'night + upkeep'), ('tools/', 'small commands'), ('experiments/', 'closed experiments')]
+for i, (f, d) in enumerate(D):
+    x = 60 + (i % 4) * 295; y = 548 + (i // 4) * 62; b.append(tag(x, y, f, 17) + t(x, y + 24, d, 14, LAV, .85))
+for i, sl in enumerate(('github', 'kaggle', 'googledrive', 'huggingface', 'python', 'scikitlearn')): b.append(logo(sl, 900 + i * 54, 600, 32, LAV))
+b.append(t(900, 664, 'built with / runs on', 13, LAV, .8)); b.append(halftone(0, 672, 1280, 48))
+open('mappa.svg', 'w', encoding='utf-8').write(svg(W, H, ''.join(b)))
