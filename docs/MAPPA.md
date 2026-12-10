@@ -77,3 +77,14 @@ Ricavata da docstring e import (via `ast`) e confrontata a campione con `CODICE_
 | `learning/` (sottopacchetto) | Comune | approfondimento | archivio locale di prove storiche sui prodotti, senza LLM remoti; non si sposta |
 
 Limiti: i livelli sono una mia lettura di docstring e import, non una dichiarazione del codice. Stato "morto" o "non collegato" di ogni modulo: vedi `CODICE_COSA_FA.md` (alcuni moduli citati li' non sono piu' in `amazon_search/`).
+
+## Due generatori HTML: `render` e `html_gen` non si unificano
+Letti entrambi (10/12/2026). Non fanno la stessa cosa:
+- `amazon/html_gen.py` (1021 righe) costruisce il report completo da un `SearchResult` della `pipeline`: famiglie di duplicati, grafico dei prezzi, sezione video, esclusi, varianti di query, benchmark, montage. Entry point `generate_report`, usato da `main` e dalla web UI.
+- `amazon/render.py` (168 righe) e' una libreria di mattoni generici (`Tag`, `Metric`, `Card`, `Section`, `render_html`) senza conoscere `SearchResult`; la logica specifica la passa chi chiama. Lo usa `night_runner`.
+Hanno in comune solo l'idea di "card HTML": il codice e i dati di ingresso sono diversi, quindi unificarli cambierebbe l'aspetto dei report. Lasciati separati.
+
+## Trascrizioni: stato del punto unico
+`video/transcripts.py` (`TranscriptStore`: cache, fonti gratuite, Supadata solo con `allow_paid=True`) e' gia' usato da `video_review.fetch_transcripts` e da `video_pipeline`. Restano fuori:
+- `amazon/enrich.py` (`youtube_transcript`): chiama Supadata direttamente e sempre a pagamento, senza cache; passare da `TranscriptStore` cambierebbe comportamento (di default non pagherebbe) e non ha un test: non toccato.
+- `video/video_review.py`: restano `_supadata_transcript`, `_supadata_timestamped`, `_ytdlp_transcript_fallback`, che nessuno chiama piu' (verificato con grep); `_vtt_to_text` e' ancora usato dai test.
