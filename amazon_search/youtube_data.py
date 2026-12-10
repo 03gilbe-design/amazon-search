@@ -57,7 +57,7 @@ class YouTubeClient:
             con.execute("CREATE TABLE IF NOT EXISTS quota (day TEXT, bucket TEXT, used INTEGER, PRIMARY KEY(day,bucket))")
 
     def request(self, endpoint, params):
-        if endpoint not in {"search", "videos", "channels", "commentThreads", "comments"}:
+        if endpoint not in {"search", "videos", "channels", "playlistItems", "commentThreads", "comments"}:
             raise ValueError("Endpoint non autorizzato")
         key = hashlib.sha256(json.dumps([endpoint, params], sort_keys=True).encode()).hexdigest()
         day = datetime.now(ZoneInfo("America/Los_Angeles")).date().isoformat()
