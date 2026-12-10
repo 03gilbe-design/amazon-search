@@ -22,3 +22,7 @@ scratch_*.py
 # personal/local files — never on GitHub
 private/
 .brightdata_runtime/
+
+# riordino: dati di lavoro e worktree locali
+.claude/
+duplicates_export/
