@@ -7,7 +7,7 @@ Il progetto segue la stessa idea del `video_organizer`: **atomi** (dati grezzi) 
 ## Il pacchetto `amazon_search/` per livello
 | Livello | Moduli |
 |---|---|
-| **Atomi: raccogliere** | `searcher`, `brightdata`, `imagecache`, `enrich`, `spec_parser`, `specs`, `youtube_data`, `video_channel_discovery`, `video_census`, `cache`, `quota` |
+| **Atomi: raccogliere** | `searcher`, `brightdata`, `imagecache`, `enrich`, `specs`, `youtube_data`, `video_census`, `cache`, `quota` |
 | **Gruppi: organizzare** | `dedup`, `video_organizer`, `video_group_titles`, `video_triage`, `query_suggest`, `montage` |
 | **Relazioni: confrontare e decidere** | `scoring`, `evidence_score`, `video_review`, `video_discovery`, `video_compare_labels`, `video_comment_triage`, `video_provenance`, `video_ingest_batch`, `refbench`, `report`, `html_gen`, `render` |
 | Orchestrazione | `main`, `__main__`, `pipeline`, `config`, `config_search`, `logger`, `llm`, `night_runner` |

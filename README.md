@@ -36,7 +36,7 @@ The code follows the same idea: atoms (collect) -> groups (organize) -> relation
 
 1. **Search** (`amazon_search/searcher.py`) — SerpAPI Amazon search, mobile HTML parsing,
    price/star filters.
-2. **Specs** (`amazon_search/spec_parser.py`, `specs.py`) — fetches technical specifications for
+2. **Specs** (`specs.py` (subwoofer regex parser moved to `experiments/casi/spec_parser.py`)) — fetches technical specifications for
    the top candidates (optional, costs API credits).
 3. **Enrich** (`amazon_search/enrich.py`, `llm.py`) — optional AI ranking/comparison pass against
    a budget or free-text criteria.
@@ -82,7 +82,7 @@ amazon_search/            the package (import as amazon_search / python -m amazo
   main.py __main__.py       CLI entry point (click), thin wrapper over pipeline.run()
   pipeline.py                the one search+enrich flow, in a deliberate order (see below)
   searcher.py                SerpAPI search + mobile HTML parsing
-  spec_parser.py specs.py    technical spec extraction
+  specs.py                   technical spec extraction
   enrich.py llm.py           optional AI ranking/comparison pass
   render.py html_gen.py      HTML report generation (generate_report(), sectioned)
   imagecache.py              product image caching (inlined into the report)
