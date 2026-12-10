@@ -17,6 +17,13 @@ amazon-search "wireless earbuds" --max-price 40 --min-stars 4 --specs --dedup \
 badges for what actually matters (fit, Prime, low review count), specs pulled automatically for
 the top candidates.*
 
+
+## Video organizer (YouTube)
+
+[![video organizer](docs/assets/banner.jpg)](docs/VIDEO_ORGANIZER.md)
+
+Turns thousands of videos into groups you can act on: atoms (videos) -> groups -> relations. Local, free, no paid API. See [docs/VIDEO_ORGANIZER.md](docs/VIDEO_ORGANIZER.md).
+
 ## What it does
 
 ![The four-step pipeline: search, optional specs, optional AI enrich, render](docs/flow.png)
