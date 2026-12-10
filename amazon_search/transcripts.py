@@ -27,15 +27,16 @@ def _secs(s):
 
 
 def parse_subtitles(text):
-    """VTT o SRT -> [{'t': secondi, 'text': ...}]. Toglie tag e righe ripetute (i sottotitoli automatici scorrono)."""
-    segs, last = [], None
+    """VTT o SRT -> [{'t': secondi, 'text': ...}]. I sottotitoli automatici ripetono le righe a scorrimento: una riga gia' vista di recente non si riemette."""
+    segs, recent = [], []
     for block in re.split(r'\n\s*\n', text.replace('\r', '')):
         lines = [l for l in block.split('\n') if l.strip()]
         i = next((k for k, l in enumerate(lines) if '-->' in l), None)
         if i is None: continue
         t = _secs(lines[i].split('-->')[0])
-        body = re.sub(r'<[^>]+>', '', ' '.join(lines[i + 1:])); body = ' '.join(body.split())
-        if body and body != last: segs.append({'t': t, 'text': body}); last = body
+        for l in lines[i + 1:]:
+            l = ' '.join(re.sub(r'<[^>]+>', '', l).split())
+            if l and l not in recent: segs.append({'t': t, 'text': l}); recent = (recent + [l])[-6:]
     return segs
 
 

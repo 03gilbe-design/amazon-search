@@ -50,7 +50,7 @@ def score_request(meta, request, synonyms=(), embedder=None, strong=.30, weak=.1
     fused = rrf(*sig)
     for n, i in enumerate(ids):
         r = rows[i]; r['score'] = float(fused[n]); r['evidence'] = r['evidence'] if r['lessicale'] >= weak else 'nessuna'
-        r['verdict'] = 'pertinente' if r['lessicale'] >= strong else ('incerto' if r['lessicale'] >= weak or (r['semantico'] or 0) >= .8 else 'non_pertinente')
+        r['verdict'] = 'pertinente' if r['lessicale'] >= strong else ('incerto' if r['lessicale'] >= weak else 'non_pertinente')
         r['needs_visual_check'] = r['verdict'] == 'incerto' or (r['verdict'] != 'non_pertinente' and r['evidence'] != 'trascrizione')
     return sorted(rows.values(), key=lambda r: -r['score'])
 
