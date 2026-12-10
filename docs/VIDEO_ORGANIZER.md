@@ -10,6 +10,15 @@ Modulo locale e gratuito: dato un insieme di video (titolo, descrizione, trascri
 3. **Lancia:** `python -m amazon_search.video_organizer meta.json --profile profilo.json --out risultati --cache cache_emb`
 4. **Leggi:** `groups.json` (gruppi con parole caratteristiche), `ranking.csv` (prodotto, gruppo, priorita', temi, astensione), `selection.csv` (video diversificati da approfondire, piu' un campione dal rumore per stimare i falsi negativi), `report.json` (tempi, gruppi, rumore).
 
+## Il comando unico (modalita' gratuita, senza AI)
+`python -X utf8 -m amazon_search.video_pipeline "nome prodotto" --out cartella --request "cosa ti interessa" [--meta meta.json] [--evidence-db prove.db] [--frames 3] [--validation 60]`
+- Senza chiave YouTube lo dice e usa yt-dlp (solo titoli); con `--meta` accetta metadati gia' raccolti (`{id: {title, description?, segments?}}`).
+- Trascrizioni: cache, sottotitoli locali (`--subs-dir`), yt-dlp; il costo e' contato (`transcripts.py`). Supadata a pagamento solo con `allow_paid=True` da codice.
+- Senza il modello e5 gia' scaricato usa un embedding a hash (non capisce i sinonimi); la rilevanza (`relevance.py`) funziona comunque sul testo.
+- `--evidence-db`: estrae prove con citazione identica (`learning/rules.py`, nessun modello); `--llm-model` usa un modello locale gia' presente.
+- `--frames N`: controlla i fotogrammi dei video incerti (`frame_check.py`): foglio-contatti sempre, OCR se c'e' Tesseract, modello vision solo con `--vision` e OPENROUTER_KEY.
+- `--validation N`: `DA_GIUDICARE.csv` (senza ranking) + set refbench NON validato (`validation_set.py`).
+
 ## Atomi, gruppi, relazioni
 
 ![livelli](assets/livelli.jpg)
