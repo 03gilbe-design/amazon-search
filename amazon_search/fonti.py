@@ -35,6 +35,7 @@ FONTI = {
                                                      "piu' recensioni (anche .de/.fr/.es) = piu' misure"),
     "eprel_api":          ("bloccato", "2026-12-11", "403 senza chiave; chiave gratuita da richiedere alla UE (watt+lumen ufficiali)"),
     "notice_facile":      ("bloccato", "2026-12-11", "403 al fetch del manuale Beurer TL40"),
+    "amazon_aod_curl":    ("ok",       "2026-12-11", "elenco offerte /gp/product/ajax/aodAjaxMain via curl: nuovo + USATO amazon.it, gratis"),
     "amazon_dp_curl":     ("bloccato", "2026-12-11", "pagina /dp/ via curl: 4 siti ok (44 recensioni in tutto per un ASIN), "
                                                      "CAPTCHA dopo ~5 richieste: per il batch serve API recensioni a pagamento"),
 }
@@ -43,6 +44,7 @@ FONTI = {
 A_MANO = {
     "alibaba_1688": "Apri alibaba.com, icona fotocamera, carica la foto del prodotto Amazon; dal primo annuncio uguale copia watt/lumen/dimensioni.",
     "ebay_it_curl": "Cerca il modello su ebay.it filtrando Usato; incolla prezzo + link nel CSV.",
+    "amazon_aod_curl":    ("ok",       "2026-12-11", "elenco offerte /gp/product/ajax/aodAjaxMain via curl: nuovo + USATO amazon.it, gratis"),
     "amazon_dp_curl": "Apri amazon.de/.it/dp/<ASIN>, 'tutte le recensioni', cerca W / Watt / Lux / gemessen; incolla le frasi.",
     "notice_facile": "Apri il manuale nel browser (o beurer.com > servizio > manuale d'uso) e copia lux, distanza, dimensioni.",
     "eprel_api": "Cerca marca+modello su eprel.ec.europa.eu (sito pubblico): se c'e' la scheda, copia potenza W e flusso lm.",
@@ -120,6 +122,25 @@ def recensioni_amazon(asin, tld="it"):
         m = re.search(r'data-hook="reviewText"[^>]*>(.*?)</div>', b[:20000], re.S)
         if m:
             out.append(re.sub(r"\s+", " ", _html.unescape(re.sub(r"<[^>]+>", " ", m.group(1)))).strip())
+    return out
+
+
+def offerte_amazon(asin, tld="it"):
+    """Tutte le offerte (nuovo, usato, Seconda mano) dall'elenco offerte AOD: [(condizione, prezzo_euro)].
+    Provato 11/12/2026: Beurer TL 30 -> Nuovo 49,99 / Usato - Come nuovo 35,79."""
+    url = (f"https://www.amazon.{tld}/gp/product/ajax/aodAjaxMain/ref=dp_aod_ALL_mbc"
+           f"?asin={asin}&pc=dp&experienceId=aodAjaxMain")
+    t = subprocess.run(["curl", "-sL", "-A", UA, "-H", "Accept-Language: it-IT", url],
+                       capture_output=True, timeout=60).stdout.decode("utf-8", "ignore")
+    if re.search(r"validateCaptcha|Robot Check", t):
+        raise RuntimeError(f"captcha amazon.{tld}")
+    out = []
+    for b in re.split(r'id="aod-(?:pinned-)?offer"', t)[1:]:
+        s = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", b[:12000]))
+        c = re.search(r"(Usato - [A-Za-z ]+?condizioni|Usato - Come nuovo|Usato - Accettabile|Ricondizionato|Nuovo)", s)
+        p = re.search(r"(\d+(?:\.\d{3})*,\d\d)\s?€", s)
+        if c and p:
+            out.append((c.group(1), float(p.group(1).replace(".", "").replace(",", "."))))
     return out
 
 
